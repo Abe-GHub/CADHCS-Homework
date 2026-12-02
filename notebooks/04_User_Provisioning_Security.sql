@@ -1,0 +1,167 @@
+-- ============================================================================
+-- CADHCS-Homework — Notebook 4 of 4: User Provisioning, Setup, Security
+-- Snowsight Notebook, SQL only. Run after 01 + 02 + 03.
+-- Covers: grants, SCIM, automated provisioning (REQUEST_ACCESS),
+-- demo (granted + denied), audit, live change.
+-- Run as ACCOUNTADMIN, unless a query says USE ROLE <persona>.
+-- ============================================================================
+
+USE ROLE ACCOUNTADMIN;
+USE WAREHOUSE DHCS_HOMEWORK_WH;
+USE DATABASE "CADHCS-Homework";
+
+-- ----------------------------------------------------------------------------
+-- Grants — least privilege.
+-- KEY DENIAL: NO consumer role gets SELECT on CURATED.BH_ENCOUNTERS.
+-- They get SELECT only on their secure view. If a role could read the base
+-- table, masking + row policy could be bypassed — so that grant is absent.
+-- ----------------------------------------------------------------------------
+GRANT USAGE ON WAREHOUSE DHCS_HOMEWORK_WH TO ROLE DHCS_STATE_PROGRAM_ANALYST;
+GRANT USAGE ON WAREHOUSE DHCS_HOMEWORK_WH TO ROLE DHCS_COUNTY_ANALYST_LA;
+GRANT USAGE ON WAREHOUSE DHCS_HOMEWORK_WH TO ROLE DHCS_EXTERNAL_RESEARCHER;
+GRANT USAGE ON WAREHOUSE DHCS_HOMEWORK_WH TO ROLE DHCS_AUDITOR;
+GRANT USAGE ON WAREHOUSE DHCS_HOMEWORK_WH TO ROLE DHCS_PRIVACY_OFFICER;
+
+GRANT USAGE ON DATABASE "CADHCS-Homework" TO ROLE DHCS_STATE_PROGRAM_ANALYST;
+GRANT USAGE ON DATABASE "CADHCS-Homework" TO ROLE DHCS_COUNTY_ANALYST_LA;
+GRANT USAGE ON DATABASE "CADHCS-Homework" TO ROLE DHCS_EXTERNAL_RESEARCHER;
+GRANT USAGE ON DATABASE "CADHCS-Homework" TO ROLE DHCS_AUDITOR;
+GRANT USAGE ON DATABASE "CADHCS-Homework" TO ROLE DHCS_PRIVACY_OFFICER;
+
+GRANT USAGE ON SCHEMA "CADHCS-Homework".CONSUMER TO ROLE DHCS_STATE_PROGRAM_ANALYST;
+GRANT USAGE ON SCHEMA "CADHCS-Homework".CONSUMER TO ROLE DHCS_COUNTY_ANALYST_LA;
+GRANT USAGE ON SCHEMA "CADHCS-Homework".CONSUMER TO ROLE DHCS_EXTERNAL_RESEARCHER;
+GRANT USAGE ON SCHEMA "CADHCS-Homework".AUDIT TO ROLE DHCS_AUDITOR;
+GRANT USAGE ON SCHEMA "CADHCS-Homework".AUDIT TO ROLE DHCS_PRIVACY_OFFICER;
+GRANT USAGE ON SCHEMA "CADHCS-Homework".GOVERNANCE TO ROLE DHCS_PRIVACY_OFFICER;
+
+GRANT SELECT ON VIEW CONSUMER.VW_COUNTY_ANALYST_LA TO ROLE DHCS_COUNTY_ANALYST_LA;
+GRANT SELECT ON VIEW CONSUMER.VW_STATE_PROGRAM_ANALYST TO ROLE DHCS_STATE_PROGRAM_ANALYST;
+GRANT SELECT ON VIEW CONSUMER.VW_EXTERNAL_RESEARCHER_DEIDENTIFIED TO ROLE DHCS_EXTERNAL_RESEARCHER;
+GRANT SELECT ON TABLE AUDIT.ACCESS_DECISIONS TO ROLE DHCS_AUDITOR;
+
+GRANT SELECT ON VIEW CONSUMER.VW_MEMBERSHIP_COUNTS TO ROLE DHCS_COUNTY_ANALYST_LA;
+GRANT SELECT ON VIEW CONSUMER.VW_MEMBERSHIP_COUNTS TO ROLE DHCS_STATE_PROGRAM_ANALYST;
+GRANT SELECT ON VIEW CONSUMER.VW_MEMBERSHIP_COUNTS TO ROLE DHCS_EXTERNAL_RESEARCHER;
+GRANT SELECT ON VIEW CONSUMER.VW_CLAIM_VOLUME TO ROLE DHCS_COUNTY_ANALYST_LA;
+GRANT SELECT ON VIEW CONSUMER.VW_CLAIM_VOLUME TO ROLE DHCS_STATE_PROGRAM_ANALYST;
+GRANT SELECT ON VIEW CONSUMER.VW_CLAIM_VOLUME TO ROLE DHCS_EXTERNAL_RESEARCHER;
+GRANT SELECT ON VIEW CONSUMER.VW_ICD_COUNTS TO ROLE DHCS_COUNTY_ANALYST_LA;
+GRANT SELECT ON VIEW CONSUMER.VW_ICD_COUNTS TO ROLE DHCS_STATE_PROGRAM_ANALYST;
+GRANT SELECT ON VIEW CONSUMER.VW_ICD_COUNTS TO ROLE DHCS_EXTERNAL_RESEARCHER;
+
+-- Demo only: grant the persona roles to yourself so you can USE ROLE.
+-- Replace ABRAHAM with your login. In production, roles come via SCIM, never manually.
+-- GRANT ROLE DHCS_STATE_PROGRAM_ANALYST TO USER ABRAHAM;
+-- GRANT ROLE DHCS_COUNTY_ANALYST_LA TO USER ABRAHAM;
+-- GRANT ROLE DHCS_EXTERNAL_RESEARCHER TO USER ABRAHAM;
+-- GRANT ROLE DHCS_AUDITOR TO USER ABRAHAM;
+
+-- ----------------------------------------------------------------------------
+-- SCIM — Role to IAM for user provisioning
+-- Snowflake side only. IdP side (Entra ID / Okta app + token) is manual.
+-- See docs/SCIM_MAPPING.md for the full steps + group -> role mapping.
+-- ----------------------------------------------------------------------------
+CREATE SECURITY INTEGRATION IF NOT EXISTS DHCS_SCIM_AZURE
+  TYPE = SCIM
+  SCIM_CLIENT = 'AZURE'
+  RUN_AS_ROLE = 'AAD_PROVISIONER'
+  ENABLED = TRUE
+  COMMENT = 'CA-DHCS Homework SCIM. IdP groups -> Snowflake persona roles.';
+
+-- Token (manual, after this runs — shown once, never commit it):
+--   SELECT SYSTEM$GENERATE_SCIM_ACCESS_TOKEN('DHCS_SCIM_AZURE');
+-- Endpoint: https://<your-account>.snowflakecomputing.com/scim/v2
+-- Entra groups: DHCS-State-Program-Analyst, DHCS-County-Analyst-LA,
+--   DHCS-External-Researcher, DHCS-Privacy-Officer, DHCS-Auditor
+-- Removing a user from the IdP group deprovisions them on next SCIM sync.
+-- Audit rows remain — revocation must not erase history.
+
+-- ----------------------------------------------------------------------------
+-- Automated provisioning — REQUEST_ACCESS, no ticket, no human.
+-- Fail closed by default. Audit always, no PHI in audit.
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE CURATED.REQUEST_ACCESS(CONSUMER_ROLE VARCHAR, DATASET VARCHAR, PURPOSE VARCHAR, REQUESTED_SCOPE VARCHAR)
+RETURNS VARCHAR
+LANGUAGE SQL
+AS
+$$
+DECLARE
+  decision VARCHAR;
+  reason VARCHAR;
+  view_name VARCHAR;
+BEGIN
+  decision := 'DENIED';
+  reason := 'No matching entitlement for this role + scope + purpose.';
+  view_name := NULL;
+
+  IF (CONSUMER_ROLE = 'DHCS_EXTERNAL_RESEARCHER' AND PURPOSE = 'Research - statewide unmasked PHI') THEN
+    decision := 'DENIED';
+    reason := 'External researcher: no BAA, no Part 2 consent, statewide unmasked PHI not allowed. Offer de-identified aggregate view instead.';
+  ELSEIF (CONSUMER_ROLE = 'DHCS_COUNTY_ANALYST_LA' AND REQUESTED_SCOPE = 'Los Angeles' AND PURPOSE = 'County behavioral health operations') THEN
+    IF (EXISTS (SELECT 1 FROM CURATED.ROLE_COUNTY_ENTITLEMENTS e WHERE e.ROLE_NAME = CONSUMER_ROLE AND e.ALLOWED_COUNTY = 'Los Angeles' AND e.IS_ACTIVE = TRUE)) THEN
+      decision := 'GRANTED';
+      reason := 'Entitlement found: LA County, operations purpose. Masked PHI, Part 2 suppressed, row policy enforces LA only.';
+      view_name := '"CADHCS-Homework"."CONSUMER"."VW_COUNTY_ANALYST_LA"';
+    END IF;
+  ELSEIF (CONSUMER_ROLE = 'DHCS_STATE_PROGRAM_ANALYST' AND PURPOSE = 'Program oversight') THEN
+    decision := 'GRANTED';
+    reason := 'State program analyst: statewide scope, minimum-necessary PHI. Part 2 suppressed.';
+    view_name := '"CADHCS-Homework"."CONSUMER"."VW_STATE_PROGRAM_ANALYST"';
+  END IF;
+
+  INSERT INTO AUDIT.ACCESS_DECISIONS (DECISION_ID, REQUESTED_AT, REQUESTER_ROLE, CONSUMER, DATASET, PURPOSE, DECISION, REASON, POLICY_VERSION, ROWS_RETURNED)
+  VALUES (UUID_STRING(), CURRENT_TIMESTAMP(), CONSUMER_ROLE, CONSUMER_ROLE, DATASET, PURPOSE, decision, reason, 'v1-2026-12-02', NULL);
+
+  INSERT INTO CURATED.ACCESS_REQUESTS (REQUEST_ID, CONSUMER_ROLE, DATASET, PURPOSE, REQUESTED_SCOPE, STATUS, CREATED_AT)
+  VALUES (UUID_STRING(), CONSUMER_ROLE, DATASET, PURPOSE, REQUESTED_SCOPE, decision, CURRENT_TIMESTAMP());
+
+  IF (decision = 'GRANTED') THEN
+    RETURN 'GRANTED: use view ' || view_name || ' — ' || reason;
+  ELSE
+    RETURN 'DENIED: ' || reason;
+  END IF;
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- Demo — UC1 GRANTED, UC2 DENIED, UC3 DENIED
+-- ----------------------------------------------------------------------------
+-- UC1: county analyst, LA only, masked PHI
+CALL CURATED.REQUEST_ACCESS('DHCS_COUNTY_ANALYST_LA', 'BH_ENCOUNTERS', 'County behavioral health operations', 'Los Angeles');
+
+USE ROLE DHCS_COUNTY_ANALYST_LA;
+SELECT ENCOUNTER_ID, MEMBER_NAME, DATE_OF_BIRTH, COUNTY, SUD_FLAG, COST_USD
+FROM CONSUMER.VW_COUNTY_ANALYST_LA ORDER BY ENCOUNTER_ID;
+-- Expect: 4 rows, Los Angeles only. Names masked (M***), DOB year-only, SUD_FLAG NULL.
+
+-- UC2: external researcher, statewide unmasked PHI
+USE ROLE ACCOUNTADMIN;
+CALL CURATED.REQUEST_ACCESS('DHCS_EXTERNAL_RESEARCHER', 'BH_ENCOUNTERS', 'Research - statewide unmasked PHI', 'Statewide');
+
+USE ROLE DHCS_EXTERNAL_RESEARCHER;
+SELECT * FROM CONSUMER.VW_EXTERNAL_RESEARCHER_DEIDENTIFIED ORDER BY COUNTY, PROGRAM;
+-- Expect: aggregates only. No names, no DOB, no SUD detail.
+-- Try the raw view — no grant, so this should fail (that failure IS the denial):
+-- SELECT * FROM CONSUMER.VW_COUNTY_ANALYST_LA;
+
+-- UC3: same county analyst, Fresno — out of scope
+USE ROLE ACCOUNTADMIN;
+CALL CURATED.REQUEST_ACCESS('DHCS_COUNTY_ANALYST_LA', 'BH_ENCOUNTERS', 'County behavioral health operations', 'Fresno');
+-- Expect: DENIED, no Fresno entitlement row.
+
+-- Audit tail
+USE ROLE DHCS_AUDITOR;
+SELECT REQUESTED_AT, REQUESTER_ROLE, PURPOSE, DECISION, REASON
+FROM AUDIT.ACCESS_DECISIONS ORDER BY REQUESTED_AT DESC;
+
+USE ROLE ACCOUNTADMIN;
+
+-- ----------------------------------------------------------------------------
+-- Live change (12-min interview segment)
+-- 1. Add a county: INSERT INTO CURATED.ROLE_COUNTY_ENTITLEMENTS VALUES
+--      ('DHCS_COUNTY_ANALYST_LA','Fresno','County behavioral health operations',TRUE);
+--    Re-run UC3 above — now GRANTED, Fresno appears. No view rewrite.
+-- 2. Tighten masking: ALTER MASKING POLICY GOVERNANCE.MASK_PHI_VARCHAR ...
+--    Re-run the county view — one policy, every tagged column follows.
+-- ----------------------------------------------------------------------------

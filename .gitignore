@@ -1,0 +1,19 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfplan
+terraform.tfvars
+*.auto.tfvars
+!terraform.tfvars.example
+
+# Keys / secrets — never commit
+*.pem
+*.p8
+*.key
+*.crt
+
+# OS / editor
+.DS_Store
+.vscode/settings.json
+.idea/
