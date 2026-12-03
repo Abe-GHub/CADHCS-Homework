@@ -588,6 +588,8 @@ DECLARE
   decision VARCHAR;
   reason VARCHAR;
   view_name VARCHAR;
+  decision_id VARCHAR;
+  request_id VARCHAR;
 BEGIN
   decision := 'DENIED';
   reason := 'No matching entitlement for this role + scope + purpose.';
@@ -608,11 +610,18 @@ BEGIN
     view_name := '"CADHCS-Homework"."CONSUMER"."VW_STATE_PROGRAM_ANALYST"';
   END IF;
 
+  -- IDs are generated here in scripting, not with UUID_STRING() inside the
+  -- INSERTs: UUID_STRING() failed in this account's procedure run, so build
+  -- a unique string ID from timestamp + random instead (MD5/RANDOM are
+  -- long-established functions; no new objects needed).
+  decision_id := 'DEC-' || TO_VARCHAR(CURRENT_TIMESTAMP(), 'YYYYMMDDHH24MISSFF3') || '-' || SUBSTR(MD5(RANDOM()::VARCHAR), 1, 8);
+  request_id := 'REQ-' || TO_VARCHAR(CURRENT_TIMESTAMP(), 'YYYYMMDDHH24MISSFF3') || '-' || SUBSTR(MD5(RANDOM()::VARCHAR), 1, 8);
+
   INSERT INTO AUDIT.ACCESS_DECISIONS (DECISION_ID, REQUESTED_AT, REQUESTER_ROLE, CONSUMER, DATASET, PURPOSE, DECISION, REASON, POLICY_VERSION, ROWS_RETURNED)
-  VALUES (UUID_STRING(), CURRENT_TIMESTAMP(), :CONSUMER_ROLE, :CONSUMER_ROLE, :DATASET, :PURPOSE, :decision, :reason, 'v1-2026-12-02', NULL);
+  VALUES (:decision_id, CURRENT_TIMESTAMP(), :CONSUMER_ROLE, :CONSUMER_ROLE, :DATASET, :PURPOSE, :decision, :reason, 'v1-2026-12-02', NULL);
 
   INSERT INTO CURATED.ACCESS_REQUESTS (REQUEST_ID, CONSUMER_ROLE, DATASET, PURPOSE, REQUESTED_SCOPE, STATUS, CREATED_AT)
-  VALUES (UUID_STRING(), :CONSUMER_ROLE, :DATASET, :PURPOSE, :REQUESTED_SCOPE, :decision, CURRENT_TIMESTAMP());
+  VALUES (:request_id, :CONSUMER_ROLE, :DATASET, :PURPOSE, :REQUESTED_SCOPE, :decision, CURRENT_TIMESTAMP());
 
   IF (decision = 'GRANTED') THEN
     RETURN 'GRANTED: use view ' || view_name || ' — ' || reason;
