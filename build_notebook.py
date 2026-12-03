@@ -21,7 +21,7 @@ FILES = [
     ("03_Data_Loading.sql", "3 — Data Loading",
      "Seed data (12 synthetic encounters), ICD-10 map, Synthea load (optional), and reporting views."),
     ("04_User_Provisioning_Security.sql", "4 — User Provisioning, Setup, Security",
-     "Grants, SCIM, automated provisioning, demo (granted + denied), audit, and live change."),
+     "Grants, SCIM, test identities (DHCS_TEST_USER + DHCS_DEMO_SVC service principal), automated provisioning, demo (granted + denied), audit, and live change."),
 ]
 
 def strip_block_comments(text):

@@ -474,6 +474,90 @@ CREATE SECURITY INTEGRATION IF NOT EXISTS DHCS_SCIM_AZURE
 -- Audit rows remain — revocation must not erase history.
 
 -- ----------------------------------------------------------------------------
+-- Test identities — service principal / test user, and switching context
+-- Two identities, for two different kinds of testing. Neither is a real person.
+--  1. DHCS_TEST_USER — PERSON, interactive. Log into Snowsight AS this user
+--     to demo/test. Password is set by you, in Snowsight, after this cell runs
+--     (Admin > Users > DHCS_TEST_USER > Reset password) — NEVER put a real
+--     password in this notebook or in GitHub.
+--  2. DHCS_DEMO_SVC — SERVICE (service principal), programmatic only.
+--     TYPE = SERVICE cannot sign in with a password or SSO, and cannot log
+--     into Snowsight. It authenticates with an RSA key pair (see next section)
+--     or with External OAuth (Entra app, see docs/TEST_USER_AND_SERVICE_PRINCIPAL.md).
+--     Snowflake is phasing out password sign-in for service users, so the
+--     key pair / OAuth route is the one that keeps working.
+-- Switching context, honestly: USE ROLE switches the ROLE, not the USER.
+-- CURRENT_USER() still shows your login after USE ROLE. To truly switch USER:
+--  - Interactive: open Snowsight in a private/incognito window, log in as
+--    DHCS_TEST_USER, then USE ROLE DHCS_COUNTY_ANALYST_LA.
+--  - Programmatic: connect as DHCS_DEMO_SVC with SnowSQL / a driver, using
+--    the private key (command in docs/TEST_USER_AND_SERVICE_PRINCIPAL.md).
+-- The demo below runs as the persona ROLES, which is the part the access
+-- logic actually checks (CURRENT_ROLE()). The user switch above is how you
+-- prove it as a different identity, not just a different role.
+-- ----------------------------------------------------------------------------
+USE ROLE SECURITYADMIN;
+
+CREATE USER IF NOT EXISTS DHCS_TEST_USER
+  TYPE = PERSON
+  DEFAULT_ROLE = DHCS_COUNTY_ANALYST_LA
+  DEFAULT_WAREHOUSE = DHCS_HOMEWORK_WH
+  COMMENT = 'CA-DHCS Homework test user. Interactive demo/testing only. No real person. Set password in Snowsight, never in this repo.';
+
+CREATE USER IF NOT EXISTS DHCS_DEMO_SVC
+  TYPE = SERVICE
+  DEFAULT_ROLE = DHCS_COUNTY_ANALYST_LA
+  DEFAULT_WAREHOUSE = DHCS_HOMEWORK_WH
+  COMMENT = 'CA-DHCS Homework service principal. Programmatic demo/testing only. Key pair / External OAuth only, no password, no Snowsight login.';
+
+-- Both test identities get all persona roles, so one identity can USE ROLE
+-- to walk through every persona in the demo. Production would grant one role
+-- per real user, via SCIM — this is test-only breadth, say so in the review.
+GRANT ROLE DHCS_COUNTY_ANALYST_LA TO USER DHCS_TEST_USER;
+GRANT ROLE DHCS_STATE_PROGRAM_ANALYST TO USER DHCS_TEST_USER;
+GRANT ROLE DHCS_EXTERNAL_RESEARCHER TO USER DHCS_TEST_USER;
+GRANT ROLE DHCS_AUDITOR TO USER DHCS_TEST_USER;
+GRANT ROLE DHCS_PRIVACY_OFFICER TO USER DHCS_TEST_USER;
+
+GRANT ROLE DHCS_COUNTY_ANALYST_LA TO USER DHCS_DEMO_SVC;
+GRANT ROLE DHCS_STATE_PROGRAM_ANALYST TO USER DHCS_DEMO_SVC;
+GRANT ROLE DHCS_EXTERNAL_RESEARCHER TO USER DHCS_DEMO_SVC;
+GRANT ROLE DHCS_AUDITOR TO USER DHCS_DEMO_SVC;
+
+SHOW USERS LIKE 'DHCS_%';
+
+-- Switch ROLE context to the test persona, and prove what changed.
+-- (USER stays yours in this session — see the note above for a true user switch.)
+USE ROLE DHCS_COUNTY_ANALYST_LA;
+SELECT CURRENT_USER() AS SNOWFLAKE_USER, CURRENT_ROLE() AS ROLE_CONTEXT, CURRENT_WAREHOUSE() AS WAREHOUSE;
+
+USE ROLE ACCOUNTADMIN;
+
+-- ----------------------------------------------------------------------------
+-- Service principal key pair — do this ONCE, on your laptop, not in Snowflake
+-- Generate the key pair (private key stays on your laptop, never in GitHub):
+--   openssl genrsa 2048 | openssl pkcs8 -topk8 -v2 aes-256-cbc -inform PEM -out dhcs_demo_svc_rsa_key.p8
+--   openssl rsa -in dhcs_demo_svc_rsa_key.p8 -pubout -out dhcs_demo_svc_rsa_key.pub
+-- Print the public key on ONE line, without BEGIN/END lines, then run this
+-- as SECURITYADMIN (paste your key, replace the placeholder — do not commit it):
+--   ALTER USER DHCS_DEMO_SVC SET RSA_PUBLIC_KEY = '<paste-one-line-public-key>';
+-- Verify the fingerprint matches your key file:
+--   openssl rsa -pubin -in dhcs_demo_svc_rsa_key.pub -outform DER | openssl dgst -sha256 -binary | openssl enc -base64
+--   DESC USER DHCS_DEMO_SVC;
+-- Connect as the service principal (SnowSQL):
+--   snowsql -a <account-identifier> -u DHCS_DEMO_SVC --private-key-path ./dhcs_demo_svc_rsa_key.p8 -r DHCS_COUNTY_ANALYST_LA -w DHCS_HOMEWORK_WH -d "CADHCS-Homework"
+-- Entra service principal / Application ID: that is a separate app registration
+-- in Entra ID (client app + resource app), not a Snowflake object. Steps, the
+-- External OAuth integration SQL, and the Application ID / Tenant ID fields
+-- to record are in docs/TEST_USER_AND_SERVICE_PRINCIPAL.md — create the app
+-- in Entra first, then paste its IDs into that integration. No real Entra ID
+-- is in this repo; the IDs are placeholders until you create the app.
+-- Cleanup after the demo (as SECURITYADMIN):
+--   DROP USER IF EXISTS DHCS_TEST_USER;
+--   DROP USER IF EXISTS DHCS_DEMO_SVC;
+-- ----------------------------------------------------------------------------
+
+-- ----------------------------------------------------------------------------
 -- Automated provisioning — REQUEST_ACCESS, no ticket, no human.
 -- Fail closed by default. Audit always, no PHI in audit.
 -- ----------------------------------------------------------------------------
