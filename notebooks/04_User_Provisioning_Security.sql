@@ -3,7 +3,9 @@
 -- Snowsight Notebook, SQL only. Run after 01 + 02 + 03.
 -- Covers: grants, SCIM, automated provisioning (REQUEST_ACCESS),
 -- demo (granted + denied), audit, live change.
--- Run as ACCOUNTADMIN, unless a query says USE ROLE <persona>.
+-- Run as ACCOUNTADMIN through the procedure creation, then STOP and switch
+-- USER to DHCS_TEST_USER for the demo (see "Switch user — STOP here").
+-- No SQL statement switches user — that switch is a new Snowsight login.
 -- ============================================================================
 
 USE ROLE ACCOUNTADMIN;
@@ -144,11 +146,10 @@ GRANT ROLE DHCS_AUDITOR TO USER DHCS_DEMO_SVC;
 
 SHOW USERS LIKE 'DHCS_%';
 
--- Switch ROLE context to the test persona, and prove what changed.
--- (USER stays yours in this session — see the note above for a true user switch.)
-USE ROLE DHCS_COUNTY_ANALYST_LA;
-SELECT CURRENT_USER() AS SNOWFLAKE_USER, CURRENT_ROLE() AS ROLE_CONTEXT, CURRENT_WAREHOUSE() AS WAREHOUSE;
-
+-- Do NOT switch user here. The user switch happens AFTER the procedure
+-- below is created (see "Switch user — STOP here"). The procedure must be
+-- created as ACCOUNTADMIN, and a test user cannot USE ROLE ACCOUNTADMIN,
+-- so switching user now would break the rest of setup.
 USE ROLE ACCOUNTADMIN;
 
 -- ----------------------------------------------------------------------------
@@ -222,29 +223,62 @@ BEGIN
 END;
 $$;
 
+-- The procedure runs EXECUTE AS OWNER (Snowflake default for SQL
+-- procedures), so a CALL from a persona role runs the audit inserts as
+-- the owner (ACCOUNTADMIN). The caller still needs USAGE on the procedure
+-- and on its schema, so grant both — no SELECT/INSERT on the tables
+-- themselves. Without these grants, CALL as DHCS_TEST_USER fails.
+GRANT USAGE ON SCHEMA "CADHCS-Homework".CURATED TO ROLE DHCS_COUNTY_ANALYST_LA;
+GRANT USAGE ON SCHEMA "CADHCS-Homework".CURATED TO ROLE DHCS_STATE_PROGRAM_ANALYST;
+GRANT USAGE ON SCHEMA "CADHCS-Homework".CURATED TO ROLE DHCS_EXTERNAL_RESEARCHER;
+GRANT USAGE ON PROCEDURE CURATED.REQUEST_ACCESS(VARCHAR, VARCHAR, VARCHAR, VARCHAR) TO ROLE DHCS_COUNTY_ANALYST_LA;
+GRANT USAGE ON PROCEDURE CURATED.REQUEST_ACCESS(VARCHAR, VARCHAR, VARCHAR, VARCHAR) TO ROLE DHCS_STATE_PROGRAM_ANALYST;
+GRANT USAGE ON PROCEDURE CURATED.REQUEST_ACCESS(VARCHAR, VARCHAR, VARCHAR, VARCHAR) TO ROLE DHCS_EXTERNAL_RESEARCHER;
+
+-- ----------------------------------------------------------------------------
+-- Switch user — STOP here (sql_115 in the previous version)
+-- No SQL statement can switch USER in this session. USE ROLE switches the
+-- ROLE only — CURRENT_USER() stays your admin login after USE ROLE.
+-- To switch USER:
+--  1. Stop here. Do NOT run the demo below in this admin session.
+--  2. Open Snowsight in a private/incognito window and log in as
+--     DHCS_TEST_USER (password set in Admin > Users, see Test identities above).
+--  3. Open this same notebook there, and run from the next cell onward.
+-- The next cell proves the switch: it must show DHCS_TEST_USER. If it shows
+-- your admin login instead, you are still in the setup session — stop and
+-- do steps 1–3. The demo below uses NO ACCOUNTADMIN role — a test user
+-- cannot USE ROLE ACCOUNTADMIN, and the procedure (EXECUTE AS OWNER) and
+-- the USAGE grants above are what let it CALL without admin.
+-- ----------------------------------------------------------------------------
+USE ROLE DHCS_COUNTY_ANALYST_LA;
+
+SELECT CURRENT_USER() AS SNOWFLAKE_USER,
+       CASE WHEN CURRENT_USER() = 'DHCS_TEST_USER' THEN 'OK — testing as DHCS_TEST_USER'
+            ELSE 'STOP — still ' || CURRENT_USER() || '. Log in as DHCS_TEST_USER and re-run from here.' END AS USER_CHECK,
+       CURRENT_ROLE() AS ROLE_CONTEXT, CURRENT_WAREHOUSE() AS WAREHOUSE;
+
 -- ----------------------------------------------------------------------------
 -- Demo — UC1 GRANTED, UC2 DENIED, UC3 DENIED
+-- Runs as DHCS_TEST_USER (see Switch user above). No ACCOUNTADMIN here.
 -- ----------------------------------------------------------------------------
 -- UC1: county analyst, LA only, masked PHI
 CALL CURATED.REQUEST_ACCESS('DHCS_COUNTY_ANALYST_LA', 'BH_ENCOUNTERS', 'County behavioral health operations', 'Los Angeles');
 
-USE ROLE DHCS_COUNTY_ANALYST_LA;
 SELECT ENCOUNTER_ID, MEMBER_NAME, DATE_OF_BIRTH, COUNTY, SUD_FLAG, COST_USD
 FROM CONSUMER.VW_COUNTY_ANALYST_LA ORDER BY ENCOUNTER_ID;
 -- Expect: 4 rows, Los Angeles only. Names masked (M***), DOB year-only, SUD_FLAG NULL.
 
 -- UC2: external researcher, statewide unmasked PHI
-USE ROLE ACCOUNTADMIN;
+USE ROLE DHCS_EXTERNAL_RESEARCHER;
 CALL CURATED.REQUEST_ACCESS('DHCS_EXTERNAL_RESEARCHER', 'BH_ENCOUNTERS', 'Research - statewide unmasked PHI', 'Statewide');
 
-USE ROLE DHCS_EXTERNAL_RESEARCHER;
 SELECT * FROM CONSUMER.VW_EXTERNAL_RESEARCHER_DEIDENTIFIED ORDER BY COUNTY, PROGRAM;
 -- Expect: aggregates only. No names, no DOB, no SUD detail.
 -- Try the raw view — no grant, so this should fail (that failure IS the denial):
 -- SELECT * FROM CONSUMER.VW_COUNTY_ANALYST_LA;
 
 -- UC3: same county analyst, Fresno — out of scope
-USE ROLE ACCOUNTADMIN;
+USE ROLE DHCS_COUNTY_ANALYST_LA;
 CALL CURATED.REQUEST_ACCESS('DHCS_COUNTY_ANALYST_LA', 'BH_ENCOUNTERS', 'County behavioral health operations', 'Fresno');
 -- Expect: DENIED, no Fresno entitlement row.
 
@@ -253,13 +287,17 @@ USE ROLE DHCS_AUDITOR;
 SELECT REQUESTED_AT, REQUESTER_ROLE, PURPOSE, DECISION, REASON
 FROM AUDIT.ACCESS_DECISIONS ORDER BY REQUESTED_AT DESC;
 
-USE ROLE ACCOUNTADMIN;
+-- End of demo as DHCS_TEST_USER. Live change below needs your admin
+-- session: the INSERT into ROLE_COUNTY_ENTITLEMENTS and the view edit are
+-- admin actions. Do them in the admin window, then re-run the demo here
+-- as DHCS_TEST_USER to see the change take effect.
 
 -- ----------------------------------------------------------------------------
 -- Live change (12-min interview segment)
+-- Do this in your ADMIN session, not as DHCS_TEST_USER:
 -- 1. Add a county: INSERT INTO CURATED.ROLE_COUNTY_ENTITLEMENTS VALUES
 --      ('DHCS_COUNTY_ANALYST_LA','Fresno','County behavioral health operations',TRUE);
---    Re-run UC3 above — now GRANTED, Fresno appears. No view rewrite.
+--    Then re-run UC3 as DHCS_TEST_USER — now GRANTED, Fresno appears. No view rewrite.
 -- 2. Tighten masking: edit the CASE in CONSUMER.VW_BH_ENCOUNTERS_GOVERNED
 --    (one view, every consumer follows), re-run the county view.
 --    Enterprise equivalent, same change, one policy edit instead:
