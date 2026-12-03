@@ -1,0 +1,297 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="p1" name="1. Reference Architecture">
+    <mxGraphModel dx="1000" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" value="1 — Reference Architecture — CA-DHCS Homework" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="16" width="1320" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="s" value="Snowflake, Standard Edition. Masking + row-access policies are Enterprise — enforced here with secure views (CASE masking + scope WHERE). Enterprise policy version: docs/ENTERPRISE_MASKING_STRATEGY.md" style="text;html=1;fontSize=12;align=left;verticalAlign=middle;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="40" y="54" width="1320" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="za" value="Identity — IdP (stubbed / faked)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;fontStyle=1;align=center;verticalAlign=top;spacingTop=10;" vertex="1" parent="1">
+          <mxGeometry x="40" y="100" width="250" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" value="&lt;b&gt;Entra ID&lt;/b&gt;&lt;br/&gt;app registration&lt;br/&gt;(faked — no live tenant)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="140" width="210" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" value="&lt;b&gt;SCIM&lt;/b&gt; — DHCS_SCIM_AZURE&lt;br/&gt;RUN_AS_ROLE = AAD_PROVISIONER&lt;br/&gt;(role created first — sql_096 fix)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="220" width="210" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="a3" value="&lt;b&gt;DHCS_TEST_USER&lt;/b&gt;&lt;br/&gt;TYPE = PERSON&lt;br/&gt;password login (Snowsight)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="308" width="210" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="a4" value="&lt;b&gt;DHCS_DEMO_SVC&lt;/b&gt;&lt;br/&gt;TYPE = SERVICE&lt;br/&gt;RSA key pair / Entra OAuth" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="388" width="210" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="a5" value="No live IdP connected in this slice.&lt;br/&gt;Group → role map is proposed,&lt;br/&gt;not pre-created." style="text;html=1;fontSize=11;align=left;verticalAlign=top;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="60" y="470" width="210" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="zb" value="Snowflake — “CADHCS-Homework”" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;fontStyle=1;align=center;verticalAlign=top;spacingTop=10;" vertex="1" parent="1">
+          <mxGeometry x="320" y="100" width="300" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="b1" value="&lt;b&gt;Warehouse DHCS_HOMEWORK_WH&lt;/b&gt;&lt;br/&gt;X-Small, auto-suspend 60s" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="340" y="140" width="260" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="b2" value="&lt;b&gt;Database “CADHCS-Homework”&lt;/b&gt;&lt;br/&gt;GOVERNANCE · RAW · CURATED&lt;br/&gt;CONSUMER · AUDIT" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="340" y="210" width="260" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="b3" value="&lt;b&gt;RAW&lt;/b&gt; — Synthea staging tables" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="340" y="290" width="260" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="b4" value="&lt;b&gt;CURATED.BH_ENCOUNTERS&lt;/b&gt;&lt;br/&gt;+ BH_ENCOUNTERS_SYNTH mart" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="340" y="356" width="260" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="b5" value="&lt;b&gt;GOVERNANCE.COLUMN_CLASSIFICATION&lt;/b&gt;&lt;br/&gt;classification gate — a column&lt;br/&gt;ships only after a row here" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="340" y="426" width="260" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="b6" value="&lt;b&gt;CURATED.ROLE_COUNTY_ENTITLEMENTS&lt;/b&gt;&lt;br/&gt;role → allowed county → purpose" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="340" y="512" width="260" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="zc" value="Enforcement — secure views + procedure" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;fontStyle=1;align=center;verticalAlign=top;spacingTop=10;" vertex="1" parent="1">
+          <mxGeometry x="650" y="100" width="300" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="&lt;b&gt;VW_BH_ENCOUNTERS_GOVERNED&lt;/b&gt;&lt;br/&gt;one governed secure view&lt;br/&gt;CASE masking + scope WHERE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="670" y="140" width="260" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&lt;b&gt;Per-persona views&lt;/b&gt;&lt;br/&gt;county / state / researcher&lt;br/&gt;(aggregates)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="670" y="228" width="260" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="&lt;b&gt;Reporting views&lt;/b&gt;&lt;br/&gt;membership · claim volume&lt;br/&gt;ICD counts — no finance" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="670" y="308" width="260" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="&lt;b&gt;REQUEST_ACCESS procedure&lt;/b&gt;&lt;br/&gt;default deny — fail closed&lt;br/&gt;no ticket, no human" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="670" y="388" width="260" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" value="&lt;b&gt;AUDIT.ACCESS_DECISIONS&lt;/b&gt;&lt;br/&gt;append-only · metadata only&lt;br/&gt;no PHI in the audit row" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="670" y="468" width="260" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" value="&lt;b&gt;No consumer role has SELECT&lt;br/&gt;on CURATED.BH_ENCOUNTERS&lt;/b&gt;&lt;br/&gt;— direct table access would&lt;br/&gt;bypass masking + scope." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="670" y="548" width="260" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="zd" value="Consumers — personas (no role inheritance)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;fontStyle=1;align=center;verticalAlign=top;spacingTop=10;" vertex="1" parent="1">
+          <mxGeometry x="980" y="100" width="380" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="d1" value="&lt;b&gt;DHCS_COUNTY_ANALYST_LA&lt;/b&gt;&lt;br/&gt;LA only · PHI masked · Part 2 suppressed" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="140" width="340" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="d2" value="&lt;b&gt;DHCS_STATE_PROGRAM_ANALYST&lt;/b&gt;&lt;br/&gt;statewide · minimum-necessary PHI" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="210" width="340" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="d3" value="&lt;b&gt;DHCS_EXTERNAL_RESEARCHER&lt;/b&gt;&lt;br/&gt;de-identified aggregates only" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="280" width="340" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="d4" value="&lt;b&gt;DHCS_PRIVACY_OFFICER&lt;/b&gt;&lt;br/&gt;owns classification + views&lt;br/&gt;no SELECT on governed data" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="350" width="340" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="d5" value="&lt;b&gt;DHCS_AUDITOR&lt;/b&gt;&lt;br/&gt;SELECT on AUDIT schema only" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="428" width="340" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="d6" value="&lt;b&gt;Demo:&lt;/b&gt; DEMO_CADHCS.ipynb&lt;br/&gt;run as DHCS_TEST_USER&lt;br/&gt;(private / incognito Snowsight)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="494" width="340" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="f" value="&lt;b&gt;Faked / stubbed in this slice:&lt;/b&gt; &amp;nbsp; live IdP + SSO &amp;nbsp;·&amp;nbsp; Enterprise masking / row-access policies (documented in comments + docs/ENTERPRISE_MASKING_STRATEGY.md, not executed) &amp;nbsp;·&amp;nbsp; Part 2 consent checking (Part 2 suppressed instead) &amp;nbsp;·&amp;nbsp; ACCOUNTADMIN exemption in the view CASE is homework-only — must not ship. &amp;nbsp; &lt;b&gt;Production PHI needs Business Critical, not just Enterprise.&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="690" width="1320" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="SCIM provisions" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="a1" target="a2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="creates roles" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="a2" target="b2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="classification drives masking" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="b5" target="c1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="b6" target="c1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="entitlement check" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="b6" target="c4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="writes decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="c4" target="c5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="c1" target="c2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="c2" target="d1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="c2" target="d2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="c2" target="d3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" value="reviews audit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="d5" target="c5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" value="owns classification" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="d4" target="b5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="p2" name="2. Data Flow">
+    <mxGraphModel dx="1000" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" value="2 — Data Flow / Supply Chain — Synthea → governed views" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="16" width="1320" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="s" value="Synthea (MITRE, synthetic) — CSV codes are SNOMED-CT, not ICD-10. ICD-10 is added by keyword map. No real PHI/PII anywhere; no finance in any view." style="text;html=1;fontSize=12;align=left;verticalAlign=middle;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="40" y="54" width="1320" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="s0" value="&lt;b&gt;1 · Generate (laptop)&lt;/b&gt;&lt;br/&gt;./run_synthea -p 100 -s 12345&lt;br/&gt;California --exporter.csv.export=true&lt;br/&gt;JDK 17+" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="110" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" value="&lt;b&gt;2 · CSV files&lt;/b&gt;&lt;br/&gt;patients · claims&lt;br/&gt;payer_transitions · payers&lt;br/&gt;conditions · encounters" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="300" y="110" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" value="&lt;b&gt;3 · PUT to stage&lt;/b&gt;&lt;br/&gt;RAW.SYNTHEA_STAGE&lt;br/&gt;(internal stage, SnowSQL)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="560" y="110" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="&lt;b&gt;4 · COPY INTO&lt;/b&gt;&lt;br/&gt;RAW staging tables&lt;br/&gt;CSV, SKIP_HEADER=1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="820" y="110" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="s4" value="&lt;b&gt;5 · ICD10_MAP&lt;/b&gt;&lt;br/&gt;description keyword → ICD-10&lt;br/&gt;+ Part 2 flag (F10–F19)&lt;br/&gt;manual review" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="110" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="s5" value="&lt;b&gt;6 · CURATED.BH_ENCOUNTERS_SYNTH&lt;/b&gt;&lt;br/&gt;claims ⨝ patients ⨝ payer_transitions ⨝ payers ⨝ conditions · Medicaid filter · PROGRAM derived · SUD_FLAG · NEEDS_REVIEW when ICD-10 unmapped (fails closed)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="260" width="560" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="s6" value="&lt;b&gt;Seed fallback&lt;/b&gt;&lt;br/&gt;12-row BH_ENCOUNTERS — 3 counties × 4 rows&lt;br/&gt;used when Synthea is not loaded" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="620" y="260" width="300" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="s7" value="&lt;b&gt;7 · VW_BH_ENCOUNTERS_GOVERNED&lt;/b&gt;&lt;br/&gt;CASE masking per column + scope WHERE&lt;br/&gt;on top of mart / seed" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="940" y="260" width="380" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="s8" value="&lt;b&gt;8 · Per-persona views&lt;/b&gt;&lt;br/&gt;county / state / researcher&lt;br/&gt;(aggregates)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="420" width="400" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="s9" value="&lt;b&gt;9 · Reporting views&lt;/b&gt;&lt;br/&gt;VW_MEMBERSHIP_COUNTS · VW_CLAIM_VOLUME&lt;br/&gt;VW_ICD_COUNTS — aggregates only,&lt;br/&gt;no member columns, no finance" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="480" y="420" width="400" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="s10" value="&lt;b&gt;10 · Consumers query views&lt;/b&gt;&lt;br/&gt;REQUEST_ACCESS + audit record&lt;br/&gt;every decision" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="920" y="420" width="400" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n1" value="&lt;b&gt;Sensitivity rule&lt;/b&gt;&lt;br/&gt;Code alone, aggregated = lower sensitivity.&lt;br/&gt;Code + member = PHI.&lt;br/&gt;SUD codes (F10–F19) = Part 2 — suppressed&lt;br/&gt;for county + researcher roles." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="570" width="640" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="&lt;b&gt;Caveats — check after generation&lt;/b&gt;&lt;br/&gt;Medicaid payer name varies by Synthea run — check SELECT DISTINCT NAME, OWNERSHIP FROM RAW.SYNTHEA_PAYERS&lt;br/&gt;and adjust the filter; do not invent a payer.&lt;br/&gt;If a COPY fails, check that file's CSV header first." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="700" y="570" width="620" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="s0" target="s1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="s1" target="s2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="s2" target="s3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="s3" target="s5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="maps SNOMED → ICD-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="s4" target="s5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="s5" target="s7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="s6" target="s7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="s7" target="s8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="s8" target="s9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="s9" target="s10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="p3" name="3. User Experience Flow">
+    <mxGraphModel dx="1000" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" value="3 — User Experience Flow — consumer onboarding + access, no human in the loop" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="16" width="1320" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="s" value="Demo: DEMO_CADHCS.ipynb as DHCS_TEST_USER — UC1 GRANTED, UC2 DENIED, UC3 DENIED, audit tail. Live change (12 min in the review) runs in the admin session, then the demo is re-run." style="text;html=1;fontSize=12;align=left;verticalAlign=middle;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="40" y="54" width="1320" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="u0" value="&lt;b&gt;Consumer needs a&lt;br/&gt;PHI dataset&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="120" width="280" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="u1" value="&lt;b&gt;CALL CURATED.REQUEST_ACCESS&lt;/b&gt;&lt;br/&gt;(role, dataset, purpose, scope)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="360" y="120" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="dm" value="&lt;b&gt;Purpose + scope&lt;br/&gt;+ entitlement&lt;br/&gt;match?&lt;/b&gt;" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="760" y="95" width="260" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="g1" value="&lt;b&gt;GRANTED&lt;/b&gt;&lt;br/&gt;view name returned" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="120" width="260" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="g2" value="&lt;b&gt;Consumer queries the view&lt;/b&gt;&lt;br/&gt;PHI masked · DOB year-only&lt;br/&gt;Part 2 suppressed · LA only" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="260" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="x1" value="&lt;b&gt;DENIED&lt;/b&gt; — reason returned&lt;br/&gt;UC2 researcher: statewide&lt;br/&gt;unmasked PHI, no BAA / consent&lt;br/&gt;UC3 county analyst: Fresno,&lt;br/&gt;out of scope" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="760" y="280" width="260" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="x2" value="&lt;b&gt;UC2: offer instead&lt;/b&gt;&lt;br/&gt;de-identified aggregate view&lt;br/&gt;(VW_EXTERNAL_RESEARCHER_&lt;br/&gt;DEIDENTIFIED)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="760" y="440" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" value="&lt;b&gt;Every call writes audit&lt;/b&gt;&lt;br/&gt;AUDIT.ACCESS_DECISIONS +&lt;br/&gt;CURATED.ACCESS_REQUESTS —&lt;br/&gt;granted or denied, always" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="520" width="340" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" value="&lt;b&gt;Auditor reviews&lt;/b&gt;&lt;br/&gt;audit tail — 3 decisions&lt;br/&gt;after the demo run" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="420" y="520" width="340" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="l1" value="&lt;b&gt;Live change (admin session)&lt;/b&gt;&lt;br/&gt;add a county entitlement, or&lt;br/&gt;edit the view CASE — then&lt;br/&gt;re-run DEMO as test user" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="800" y="520" width="280" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="&lt;b&gt;Interview: 10-min demo&lt;/b&gt;&lt;br/&gt;UC1 ✓ · UC2 ✗ · UC3 ✗&lt;br/&gt;+ audit tail" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="520" width="220" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="u0" target="u1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="u1" target="dm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="Yes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#82b366;fontSize=11;align=center;" edge="1" parent="1" source="dm" target="g1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="No" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#b85450;fontSize=11;align=center;" edge="1" parent="1" source="dm" target="x1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="g1" target="g2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="x1" target="x2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="always writes audit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="u1" target="a1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="a1" target="a2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="show in review" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="a2" target="e1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="re-run demo shows effect" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#333333;fontSize=11;align=center;" edge="1" parent="1" source="l1" target="g2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

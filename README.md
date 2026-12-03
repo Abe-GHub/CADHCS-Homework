@@ -32,6 +32,13 @@ Take-home brief: `Data_Leader_-_Take-Home___Platform_Access_Slice.docx`
 The one-page take-home README with the six required headings is
 `docs/TAKEHOME_README.md` — this file is the repo / execution README.
 
+## Diagrams — draw.io (3 pages)
+
+`diagrams/DHCS_Access_Slice.drawio` — open at app.diagrams.net (File → Open).
+Page 1 Reference Architecture (Snowflake Standard Edition, secure-view enforcement),
+page 2 Data Flow / supply chain (Synthea → RAW → CURATED mart → governed views),
+page 3 User Experience Flow (REQUEST_ACCESS → granted / denied → audit).
+
 ## Data source — Synthea (chosen for the slice)
 
 MITRE Synthea, synthetic, 100 California patients, seed 12345.
