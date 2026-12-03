@@ -21,7 +21,7 @@ FILES = [
     ("03_Data_Loading.sql", "3 — Data Loading",
      "Seed data (12 synthetic encounters), ICD-10 map, Synthea load (optional), and reporting views."),
     ("04_User_Provisioning_Security.sql", "4 — User Provisioning, Setup, Security",
-     "Grants, SCIM, test identities (DHCS_TEST_USER + DHCS_DEMO_SVC service principal), automated provisioning, demo (granted + denied), audit, and live change."),
+     "Grants, SCIM, test identities (DHCS_TEST_USER + DHCS_DEMO_SVC service principal), automated provisioning. Demo is the separate DEMO_CADHCS.ipynb, run as DHCS_TEST_USER."),
 ]
 
 def strip_block_comments(text):
@@ -170,14 +170,6 @@ for fname, title, desc in FILES:
                     continue
                 add_sql(stmt)
 
-add_md("## Live change — try this in the interview (12 min)\n\n"
-       "1. **Add a county:** `INSERT INTO CURATED.ROLE_COUNTY_ENTITLEMENTS VALUES "
-       "('DHCS_COUNTY_ANALYST_LA','Fresno','County behavioral health operations',TRUE);` "
-       "Then re-run the Fresno request — now GRANTED, Fresno appears. No view rewrite.\n\n"
-       "2. **Tighten masking:** edit the CASE in `CONSUMER.VW_BH_ENCOUNTERS_GOVERNED`, re-run the county view — "
-       "one view, every consumer follows. Enterprise equivalent: edit one masking policy instead (see docs/ENTERPRISE_MASKING_STRATEGY.md).\n\n"
-       "If a new field is added, add a row to `GOVERNANCE.COLUMN_CLASSIFICATION` first, then edit the view. Unclassified PHI is the failure mode — say so out loud.")
-
 nb = {
     "metadata": {"kernelspec": {"display_name": "Streamlit Notebook", "name": "streamlit"}},
     "nbformat": 4,
@@ -188,6 +180,59 @@ nb = {
 out = BASE / "notebooks" / "DHCS_Access_Slice.ipynb"
 out.write_text(json.dumps(nb, indent=2) + "\n")
 print(f"Wrote {out} — {len(cells)} cells: {md_n} markdown, {sql_n} SQL")
+for c in cells:
+    src = c["source"]
+    first = src.split("\n")[0][:100]
+    print(f"  {c['cell_type']:8} {c['metadata'].get('name',''):10} {first}")
+
+# --- DEMO_CADHCS.ipynb: the demo, as DHCS_TEST_USER ---
+# Built from notebooks/DEMO_CADHCS.sql with the same parse/split helpers.
+# Separate notebook = the user switch: no SQL statement switches user.
+cells = []
+md_n = sql_n = 0
+
+add_md("# DEMO — CA-DHCS Homework Access Slice\n\n"
+       "Snowsight Notebook, SQL only, **Standard Edition**. **Run as DHCS_TEST_USER, top to bottom.**\n\n"
+       "Prerequisite: run `DHCS_Access_Slice.ipynb` first, as ACCOUNTADMIN, top to bottom. Then stop in the admin session, log in as `DHCS_TEST_USER` in a private/incognito Snowsight window, and open this notebook there.\n\n"
+       "Synthetic data only — no real PHI/PII. No ACCOUNTADMIN in this notebook.")
+
+for kind, text in parse_file("DEMO_CADHCS.sql"):
+    if kind == "md":
+        lines = [l for l in text.split("\n") if l.strip() and set(l.strip()) != set("=")]
+        text = "\n".join(lines).strip()
+        if not text:
+            continue
+        first = text.split("\n")[0].strip()
+        if first.startswith("DEMO_CADHCS") or first.startswith("CA-DHCS"):
+            continue
+        if len(text.split("\n")) == 1 and not text.startswith("#"):
+            text = "### " + text
+        add_md(text)
+    else:
+        for stmt in split_statements(text):
+            code = re.sub(r"(?m)^--.*$", "", stmt).strip()
+            if not code or code == ";":
+                continue
+            add_sql(stmt)
+
+add_md("## Live change — try this in the interview (12 min)\n\n"
+       "Do this in your **admin** session, not as `DHCS_TEST_USER`:\n\n"
+       "1. **Add a county:** `INSERT INTO CURATED.ROLE_COUNTY_ENTITLEMENTS VALUES "
+       "('DHCS_COUNTY_ANALYST_LA','Fresno','County behavioral health operations',TRUE);` "
+       "Then re-run UC3 in this demo notebook — now GRANTED, Fresno appears. No view rewrite.\n\n"
+       "2. **Tighten masking:** edit the CASE in `CONSUMER.VW_BH_ENCOUNTERS_GOVERNED`, re-run the county view — "
+       "one view, every consumer follows. Enterprise equivalent: edit one masking policy instead (see docs/ENTERPRISE_MASKING_STRATEGY.md).")
+
+demo_nb = {
+    "metadata": {"kernelspec": {"display_name": "Streamlit Notebook", "name": "streamlit"}},
+    "nbformat": 4,
+    "nbformat_minor": 5,
+    "cells": cells,
+}
+
+demo_out = BASE / "notebooks" / "DEMO_CADHCS.ipynb"
+demo_out.write_text(json.dumps(demo_nb, indent=2) + "\n")
+print(f"Wrote {demo_out} — {len(cells)} cells: {md_n} markdown, {sql_n} SQL")
 for c in cells:
     src = c["source"]
     first = src.split("\n")[0][:100]

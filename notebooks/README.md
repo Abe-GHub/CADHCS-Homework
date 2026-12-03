@@ -6,14 +6,17 @@ GitHub: https://github.com/Abe-Ghub/CADHCS-Homework
 
 ## The single notebook — pull into Snowsight
 
-**`DHCS_Access_Slice.ipynb`** — one notebook, 154 cells, in the right sequence:
-21 Markdown + 133 SQL cells, one SQL statement per cell.
+**`DHCS_Access_Slice.ipynb`** — setup notebook, 139 cells, in the right sequence:
+17 Markdown + 122 SQL cells, one SQL statement per cell.
+
+**`DEMO_CADHCS.ipynb`** — demo notebook, 19 cells: 6 Markdown + 13 SQL cells.
+Run the setup notebook first as ACCOUNTADMIN, then open this one as `DHCS_TEST_USER` in a private/incognito Snowsight window and run it top to bottom — verification cell, UC1 GRANTED, UC2 DENIED, UC3 DENIED, audit tail. No ACCOUNTADMIN in it. Source: `DEMO_CADHCS.sql`, also built by `../build_notebook.py`.
 
 1. Environment Setup — warehouse, database, schemas, 5 persona roles
 2. Schema Creation — tables, classification table, governed secure view, per-persona views
 3. Data Loading — seed 12 rows + ICD-10 map, Synthea (optional), reporting views
-4. User Provisioning, Setup, Security — grants, SCIM, `REQUEST_ACCESS`,
-   demo UC1 granted / UC2 denied / UC3 denied, audit tail, live change
+4. User Provisioning, Setup, Security — grants, SCIM, test identities,
+   `REQUEST_ACCESS` procedure. Demo is the separate `DEMO_CADHCS.ipynb`.
 
 **Standard Edition:** masking policies, row access policies, and TAGs need
 Enterprise+, so they are NOT executed here. Masking is enforced in the

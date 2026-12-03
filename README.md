@@ -5,10 +5,13 @@ access path for a PHI dataset. No human in the loop, no Python.
 
 **Simple route (primary): Snowsight Notebook — Standard Edition, secure views — see `notebooks/README.md`.**
 Single notebook to import into Snowsight: `notebooks/DHCS_Access_Slice.ipynb`
-(154 cells: 21 Markdown + 133 SQL, 01→02→03→04 in order).
+(139 cells: 17 Markdown + 122 SQL, 01→02→03→04 in order, setup only — demo is separate, below).
 Test identities in Notebook 04: `DHCS_TEST_USER` (PERSON, interactive) and
 `DHCS_DEMO_SVC` (SERVICE service principal, key pair / Entra OAuth) — see
-`docs/TEST_USER_AND_SERVICE_PRINCIPAL.md`. No password, key, secret, or
+`docs/TEST_USER_AND_SERVICE_PRINCIPAL.md`.
+
+**Demo (separate notebook): `notebooks/DEMO_CADHCS.ipynb`** (19 cells: 6 Markdown + 13 SQL, source `notebooks/DEMO_CADHCS.sql`, also built by `build_notebook.py`).
+Run `DHCS_Access_Slice.ipynb` first as ACCOUNTADMIN, then open `DEMO_CADHCS.ipynb` as `DHCS_TEST_USER` in a private/incognito Snowsight window and run it top to bottom — verification cell, UC1 GRANTED, UC2 DENIED, UC3 DENIED, audit tail. No ACCOUNTADMIN in the demo notebook. No password, key, secret, or
 Entra Application ID is in the repo; those are set by you, outside GitHub.
 Masking policies / row access policies / TAGs need Enterprise+, so masking is
 enforced in the governed secure view, with the masking-policy version

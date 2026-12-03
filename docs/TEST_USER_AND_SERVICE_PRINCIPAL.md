@@ -15,8 +15,8 @@ No password, private key, client secret, Application ID, or Tenant ID is in this
 
 1. Run Notebook 04 through the Test identities section. It creates the user with no password.
 2. In Snowsight, as ACCOUNTADMIN / SECURITYADMIN: **Admin > Users > DHCS_TEST_USER > Reset password**. Set a temporary password. Never put it in the notebook or GitHub.
-3. **Switch user at the "Switch user — STOP here" checkpoint in Notebook 04** (after the `REQUEST_ACCESS` procedure is created — the procedure must be created as ACCOUNTADMIN, and a test user cannot `USE ROLE ACCOUNTADMIN`). Stop in the admin session, open Snowsight in a private/incognito window, log in as `DHCS_TEST_USER`, open the same notebook there, and run from the checkpoint cell onward.
-4. The checkpoint cell proves the switch — it must show `DHCS_TEST_USER`:
+3. **Switch user — open the separate demo notebook.** The demo lives in its own notebook, `notebooks/DEMO_CADHCS.ipynb` (source `notebooks/DEMO_CADHCS.sql`), because no SQL statement can switch user in-session — the notebook split *is* the switch. Stop in the admin session, open Snowsight in a private/incognito window, log in as `DHCS_TEST_USER`, open `DEMO_CADHCS.ipynb` there, and run it top to bottom.
+4. Its first verification cell proves the switch — it must show `DHCS_TEST_USER`:
    ```sql
    USE ROLE DHCS_COUNTY_ANALYST_LA;
    SELECT CURRENT_USER() AS SNOWFLAKE_USER,
@@ -25,9 +25,9 @@ No password, private key, client secret, Application ID, or Tenant ID is in this
           CURRENT_ROLE() AS ROLE_CONTEXT;
    ```
    `USE ROLE` alone does **not** switch user — it switches role only. That is why the demo does not start with a `USE ROLE` in the admin session.
-5. The demo (UC1/UC2/UC3, audit tail) then runs entirely as `DHCS_TEST_USER`, with no `ACCOUNTADMIN` role anywhere. That works because the procedure runs `EXECUTE AS OWNER` (Snowflake default), and the persona roles were granted `USAGE` on the procedure and on the `CURATED` schema — without those grants, `CALL` as the test user fails.
+5. The demo (UC1/UC2/UC3, audit tail) then runs entirely as `DHCS_TEST_USER` in `DEMO_CADHCS.ipynb`, with no `ACCOUNTADMIN` role anywhere. That works because the procedure runs `EXECUTE AS OWNER` (Snowflake default), and the persona roles were granted `USAGE` on the procedure and on the `CURATED` schema — without those grants, `CALL` as the test user fails.
 6. Switch persona in the same test-user session: `USE ROLE DHCS_COUNTY_ANALYST_LA;` then query `VW_COUNTY_ANALYST_LA` — expect 4 LA rows, names masked, DOB year-only, SUD_FLAG NULL. `USE ROLE DHCS_STATE_PROGRAM_ANALYST;` then query `VW_STATE_PROGRAM_ANALYST` — 12 rows, unmasked minimum-necessary PHI. `USE ROLE DHCS_EXTERNAL_RESEARCHER;` then query the de-identified aggregate view only.
-7. Live change (add a county, tighten masking) is an admin action: do it in the admin session, then re-run the demo as `DHCS_TEST_USER` to see it take effect.
+7. Live change (add a county, tighten masking) is an admin action: do it in the admin session, then re-run `DEMO_CADHCS.ipynb` as `DHCS_TEST_USER` to see it take effect.
 8. After the demo, reset or drop the user: `DROP USER IF EXISTS DHCS_TEST_USER;` (as SECURITYADMIN).
 
 Note: `USE ROLE` in your own session switches the **role**, not the **user** — `CURRENT_USER()` still shows your login. Logging in as `DHCS_TEST_USER` is the true user switch. The access logic checks `CURRENT_ROLE()`, so both prove the same enforcement, at different identity depths.
