@@ -9,6 +9,13 @@
 
 USE ROLE ACCOUNTADMIN;
 
+-- Clean start — step 1. Drops the whole homework database if it exists
+-- (tables, views, audit rows, seed data — all synthetic, safe to rebuild).
+-- Run All from here gives a clean run every time. Roles, warehouse, and
+-- the test users in Notebook 04 are NOT dropped — they are recreated with
+-- IF NOT EXISTS / CREATE OR REPLACE on the way through.
+DROP DATABASE IF EXISTS "CADHCS-Homework";
+
 -- Warehouse: XS, auto-suspend 60s. Start it before the interview demo.
 CREATE WAREHOUSE IF NOT EXISTS DHCS_HOMEWORK_WH
   WITH WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE

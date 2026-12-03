@@ -6,8 +6,8 @@ GitHub: https://github.com/Abe-Ghub/CADHCS-Homework
 
 ## The single notebook — pull into Snowsight
 
-**`DHCS_Access_Slice.ipynb`** — one notebook, 145 cells, in the right sequence:
-20 Markdown + 125 SQL cells, one SQL statement per cell.
+**`DHCS_Access_Slice.ipynb`** — one notebook, 146 cells, in the right sequence:
+20 Markdown + 126 SQL cells, one SQL statement per cell.
 
 1. Environment Setup — warehouse, database, schemas, 5 persona roles
 2. Schema Creation — tables, classification table, governed secure view, per-persona views
@@ -17,7 +17,7 @@ GitHub: https://github.com/Abe-Ghub/CADHCS-Homework
 
 **Standard Edition:** masking policies, row access policies, and TAGs need
 Enterprise+, so they are NOT executed here. Masking is enforced in the
-governed secure view `VW_BH_ENCOUNTERS_GOVERNED` (**sql_037**), and the
+governed secure view `VW_BH_ENCOUNTERS_GOVERNED` (**sql_038**), and the
 masking-policy equivalent is enumerated in `--` comments in that SAME cell.
 Full strategy: `../docs/ENTERPRISE_MASKING_STRATEGY.md`.
 
