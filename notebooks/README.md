@@ -1,21 +1,40 @@
-# Snowsight Notebooks — Split (Simple Route)
+# Snowsight Notebooks — Single Notebook (Simple Route)
 
 Primary build/demo path. Terraform in `../terraform/` is an appendix.
 
 GitHub: https://github.com/Abe-Ghub/CADHCS-Homework
 
-## The split — 4 notebooks, run in order
+## The single notebook — pull into Snowsight
 
-| # | Notebook | What it does | Run as |
-|---|---|---|---|
-| 1 | `01_Environment_Setup.sql` | Warehouse `DHCS_HOMEWORK_WH`, database `"CADHCS-Homework"`, schemas `GOVERNANCE` / `CURATED` / `CONSUMER` / `AUDIT` / `RAW`, 5 persona roles | ACCOUNTADMIN |
-| 2 | `02_Schema_Creation.sql` | Tables, tags (PHI/PII/PART2/NON_SENSITIVE), masking policies, row access policy, secure views. No data, no grants yet | ACCOUNTADMIN |
-| 3 | `03_Data_Loading.sql` | Seed entitlements + 12-row encounters + ICD-10 map. Synthea load (optional) + curated Synthea mart. Reporting views: membership, claim volume, ICD counts | ACCOUNTADMIN |
-| 4 | `04_User_Provisioning_Security.sql` | Grants, SCIM integration, `REQUEST_ACCESS` procedure, demo UC1 granted / UC2 denied / UC3 denied, audit tail, live change | ACCOUNTADMIN (demo queries switch roles) |
+**`DHCS_Access_Slice.ipynb`** — one notebook, 145 cells, in the right sequence:
+19 Markdown + 126 SQL cells, one SQL statement per cell.
 
-`DHCS_Access_Slice.sql` in this folder is the same content as one
-all-in-one file, for a Worksheet Run All. The 4 split files above are
-the notebook version — one notebook per topic, for the demo story.
+1. Environment Setup — warehouse, database, schemas, 5 persona roles
+2. Schema Creation — tables, tags, masking + row access policies, secure views
+3. Data Loading — seed 12 rows + ICD-10 map, Synthea (optional), reporting views
+4. User Provisioning, Setup, Security — grants, SCIM, `REQUEST_ACCESS`,
+   demo UC1 granted / UC2 denied / UC3 denied, audit tail, live change
+
+Built from the 4 split files (`01`–`04`) by `../build_notebook.py` — 
+re-run that script after editing any split file to regenerate the `.ipynb`.
+
+## Import into Snowsight
+
+1. Download `DHCS_Access_Slice.ipynb` from GitHub — open the file on GitHub,
+   click **Download raw file** (do not right-click / save the HTML page).
+2. Snowsight → **Projects → Notebooks** → **Import from .ipynb** (top right).
+3. Select the downloaded file. In the Create Notebook dialog, pick
+   database `"CADHCS-Homework"`, a schema (e.g. `CURATED`), and warehouse
+   `DHCS_HOMEWORK_WH` (the notebook creates it in Section 1 if missing),
+   then **Create**.
+4. **Run All**, top to bottom. Do not skip sections — 02 needs 01,
+   03 needs 02, 04 needs 02/03.
+
+The 4 split `.sql` files (`01_Environment_Setup.sql` … 
+`04_User_Provisioning_Security.sql`) are the same content, one file per
+section, for pasting cell-by-cell if you prefer that over import.
+`DHCS_Access_Slice.sql` is the same content as one all-in-one SQL file,
+for a Worksheet Run All.
 
 ## Create the notebooks in Snowsight (5 minutes each, or all at once)
 

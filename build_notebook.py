@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Build DHCS_Access_Slice.ipynb from notebooks/01-04 .sql files, in order.
+Format follows Snowflake demo notebooks:
+  nbformat 4, minor 5, kernelspec streamlit,
+  markdown cells: {"name": "md_..."},
+  SQL code cells: {"language": "sql", "name": "sql_..."}, outputs [], execution_count null.
+One SQL statement per code cell (procedure body kept whole via $$ handling).
+Section headers (-- ---- blocks) become markdown cells.
+Commented-out SQL (-- and /* */) is dropped, not executed.
+"""
+import json, re, uuid, pathlib
+
+BASE = pathlib.Path(__file__).parent
+FILES = [
+    ("01_Environment_Setup.sql", "1 — Environment Setup",
+     "Warehouse, database, schemas, and the 5 persona roles. Run first."),
+    ("02_Schema_Creation.sql", "2 — Schema Creation",
+     "Tables, tags, masking policies, row access policy, and secure views. No data yet, no grants yet."),
+    ("03_Data_Loading.sql", "3 — Data Loading",
+     "Seed data (12 synthetic encounters), ICD-10 map, Synthea load (optional), and reporting views."),
+    ("04_User_Provisioning_Security.sql", "4 — User Provisioning, Setup, Security",
+     "Grants, SCIM, automated provisioning, demo (granted + denied), audit, and live change."),
+]
+
+def strip_block_comments(text):
+    # Remove /* ... */ blocks, respecting nothing else (no /* inside strings in our SQL)
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+
+def split_statements(sql):
+    """Split on ; outside single quotes, double quotes, $$, and -- comments."""
+    stmts, buf = [], []
+    i, n = 0, len(sql)
+    in_sq = in_dq = in_dollar = False
+    while i < n:
+        # -- comment to end of line (only when not in string/dollar)
+        if not in_sq and not in_dq and not in_dollar and sql.startswith("--", i):
+            j = sql.find("\n", i)
+            i = n if j == -1 else j + 1
+            continue
+        if sql.startswith("$$", i) and not in_sq and not in_dq:
+            in_dollar = not in_dollar
+            buf.append("$$"); i += 2; continue
+        ch = sql[i]
+        if ch == "'" and not in_dq and not in_dollar:
+            # '' escaped quote
+            if sql.startswith("''", i):
+                buf.append("''"); i += 2; continue
+            in_sq = not in_sq
+        elif ch == '"' and not in_sq and not in_dollar:
+            in_dq = not in_dq
+        if ch == ";" and not in_sq and not in_dq and not in_dollar:
+            buf.append(";")
+            stmt = "".join(buf).strip()
+            if stmt and stmt != ";":
+                stmts.append(stmt)
+            buf = []
+            i += 1
+            continue
+        buf.append(ch); i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        stmts.append(tail)
+    return stmts
+
+def parse_file(path):
+    """Return list of (kind, text) where kind is 'md' or 'sql' (raw sql chunk)."""
+    text = (BASE / "notebooks" / path).read_text()
+    text = strip_block_comments(text)
+    # Split by divider lines: -- followed by 5+ dashes
+    blocks = re.split(r"(?m)^-- -{5,}.*$", text)
+    out = []
+    for block in blocks:
+        lines = block.splitlines()
+        md_lines, sql_lines = [], []
+        in_md = True
+        for line in lines:
+            s = line.strip()
+            if s == "":
+                continue
+            if s and set(s) <= set("="):
+                continue
+            if in_md and (s.startswith("-- ") or s == "--"):
+                md_lines.append(re.sub(r"^-- ?", "", line).strip())
+            elif s.startswith("--"):
+                # inline comment inside SQL section: drop (expectation notes etc.)
+                continue
+            else:
+                in_md = False
+                sql_lines.append(line)
+        md = "\n".join(l.strip() for l in md_lines).strip()
+        # Clean header md: first line is often the file title, keep it
+        if md:
+            # Drop empty / divider-only artefacts
+            md = re.sub(r"\n{3,}", "\n\n", md).strip()
+            if md:
+                out.append(("md", md))
+        sql = "\n".join(sql_lines)
+        if sql.strip():
+            out.append(("sql", sql))
+    return out
+
+cells = []
+md_n = sql_n = 0
+
+def add_md(text):
+    global md_n
+    md_n += 1
+    cells.append({
+        "cell_type": "markdown",
+        "id": str(uuid.uuid4()),
+        "metadata": {"name": f"md_{md_n:02d}", "collapsed": False},
+        "source": text,
+    })
+
+def add_sql(stmt):
+    global sql_n
+    sql_n += 1
+    cells.append({
+        "cell_type": "code",
+        "id": str(uuid.uuid4()),
+        "metadata": {"language": "sql", "name": f"sql_{sql_n:03d}", "collapsed": False},
+        "outputs": [],
+        "execution_count": None,
+        "source": stmt if stmt.rstrip().endswith(";") else stmt + ";",
+    })
+
+add_md("# CA-DHCS Homework — Enterprise Data Platform Access Slice\n\n"
+       "Snowsight Notebook, SQL only. **Run top to bottom, in order.**\n\n"
+       "1. Environment Setup → 2. Schema Creation → 3. Data Loading → "
+       "4. User Provisioning, Setup, Security\n\n"
+       "Synthetic data only — no real PHI/PII. Run as ACCOUNTADMIN unless a cell says `USE ROLE`.\n\n"
+       "Source: the 4 split files in `notebooks/01`–`04`, merged here in the same sequence. "
+       "Terraform in `terraform/` is the appendix, not the demo path.")
+
+for fname, title, desc in FILES:
+    add_md(f"## {title}\n\n{desc}")
+    for kind, text in parse_file(fname):
+        if kind == "md":
+            # Drop divider / file-header artefacts, keep section text
+            lines = [l for l in text.split("\n") if l.strip() and set(l.strip()) != set("=")]
+            text = "\n".join(lines).strip()
+            if not text:
+                continue
+            # Skip the file-header title block (already covered by the ## above)
+            first = text.split("\n")[0].strip()
+            if first.startswith("CADHCS-Homework") or first.startswith("CA-DHCS"):
+                continue
+            # Turn a bare section title into a ### heading
+            if len(text.split("\n")) == 1 and not text.startswith("#"):
+                text = "### " + text
+            add_md(text)
+        else:
+            for stmt in split_statements(text):
+                # Skip empty / comment-only statements
+                if not re.search(r"[A-Za-z]", stmt):
+                    continue
+                add_sql(stmt)
+
+add_md("## Live change — try this in the interview (12 min)\n\n"
+       "1. **Add a county:** `INSERT INTO CURATED.ROLE_COUNTY_ENTITLEMENTS VALUES "
+       "('DHCS_COUNTY_ANALYST_LA','Fresno','County behavioral health operations',TRUE);` "
+       "Then re-run the Fresno request — now GRANTED, Fresno appears. No view rewrite.\n\n"
+       "2. **Tighten masking:** edit `GOVERNANCE.MASK_PHI_VARCHAR`, re-run the county view — "
+       "one policy, every tagged column follows.\n\n"
+       "If a new field is added, tag it (`ALTER TABLE … SET TAG …`). Untagged PHI is the failure mode — say so out loud.")
+
+nb = {
+    "metadata": {"kernelspec": {"display_name": "Streamlit Notebook", "name": "streamlit"}},
+    "nbformat": 4,
+    "nbformat_minor": 5,
+    "cells": cells,
+}
+
+out = BASE / "notebooks" / "DHCS_Access_Slice.ipynb"
+out.write_text(json.dumps(nb, indent=2) + "\n")
+print(f"Wrote {out} — {len(cells)} cells: {md_n} markdown, {sql_n} SQL")
+for c in cells:
+    src = c["source"]
+    first = src.split("\n")[0][:100]
+    print(f"  {c['cell_type']:8} {c['metadata'].get('name',''):10} {first}")

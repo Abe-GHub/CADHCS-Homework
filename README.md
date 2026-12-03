@@ -4,10 +4,11 @@ Snowflake + Terraform. Thin working slice of the consumer onboarding and
 access path for a PHI dataset. No human in the loop, no Python.
 
 **Simple route (primary): Snowsight Notebook — see `notebooks/README.md`.**
-Run `notebooks/DHCS_Access_Slice.sql` in Snowsight, one section per cell,
-or run the split notebooks in order:
-`01_Environment_Setup` → `02_Schema_Creation` → `03_Data_Loading` →
-`04_User_Provisioning_Security`.
+Single notebook to import into Snowsight: `notebooks/DHCS_Access_Slice.ipynb`
+(145 cells, 01→02→03→04 in order). Split sources are
+`notebooks/01_Environment_Setup.sql` → `02_Schema_Creation.sql` →
+`03_Data_Loading.sql` → `04_User_Provisioning_Security.sql`;
+re-run `build_notebook.py` after editing a split file to regenerate the `.ipynb`.
 Terraform in `terraform/` is kept as an appendix for the architecture
 conversation, not the demo path. Notebook is simpler: no install, no
 provider drift, live change is one SQL cell re-run.
