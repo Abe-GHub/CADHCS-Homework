@@ -6,6 +6,8 @@ Format follows Snowflake demo notebooks:
   SQL code cells: {"language": "sql", "name": "sql_..."}, outputs [], execution_count null.
 One SQL statement per code cell (procedure body kept whole via $$ handling).
 Section headers (-- ---- blocks) become markdown cells.
+Masking-policy enumeration comments stay IN the SQL cell with the secure
+view they document (same cell, -- comments), not as a separate markdown cell.
 Commented-out SQL (-- and /* */) is dropped, not executed.
 """
 import json, re, uuid, pathlib
@@ -15,7 +17,7 @@ FILES = [
     ("01_Environment_Setup.sql", "1 — Environment Setup",
      "Warehouse, database, schemas, and the 5 persona roles. Run first."),
     ("02_Schema_Creation.sql", "2 — Schema Creation",
-     "Tables, tags, masking policies, row access policy, and secure views. No data yet, no grants yet."),
+     "Tables, classification table, governed secure view (Standard). Masking policy is documented in -- comments in the same cell as the view. No data yet, no grants yet."),
     ("03_Data_Loading.sql", "3 — Data Loading",
      "Seed data (12 synthetic encounters), ICD-10 map, Synthea load (optional), and reporting views."),
     ("04_User_Provisioning_Security.sql", "4 — User Provisioning, Setup, Security",
@@ -27,15 +29,19 @@ def strip_block_comments(text):
     return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
 
 def split_statements(sql):
-    """Split on ; outside single quotes, double quotes, $$, and -- comments."""
+    """Split on ; outside single quotes, double quotes, $$.
+    -- comments are KEPT in the cell source (they document the masking
+    policy equivalent), attached to the next statement."""
     stmts, buf = [], []
     i, n = 0, len(sql)
     in_sq = in_dq = in_dollar = False
     while i < n:
-        # -- comment to end of line (only when not in string/dollar)
         if not in_sq and not in_dq and not in_dollar and sql.startswith("--", i):
             j = sql.find("\n", i)
-            i = n if j == -1 else j + 1
+            if j == -1:
+                buf.append(sql[i:] + "\n"); i = n
+            else:
+                buf.append(sql[i:j] + "\n"); i = j + 1
             continue
         if sql.startswith("$$", i) and not in_sq and not in_dq:
             in_dollar = not in_dollar
@@ -93,7 +99,13 @@ def parse_file(path):
             # Drop empty / divider-only artefacts
             md = re.sub(r"\n{3,}", "\n\n", md).strip()
             if md:
-                out.append(("md", md))
+                # Masking-policy enumeration belongs IN the SQL cell with the
+                # secure view, as -- comments — not as a separate markdown cell.
+                if "Masking policy equivalent" in md:
+                    sql_lines = ["-- " + l for l in md.split("\n")] + sql_lines
+                    md = ""
+                else:
+                    out.append(("md", md))
         sql = "\n".join(sql_lines)
         if sql.strip():
             out.append(("sql", sql))
@@ -125,9 +137,10 @@ def add_sql(stmt):
     })
 
 add_md("# CA-DHCS Homework — Enterprise Data Platform Access Slice\n\n"
-       "Snowsight Notebook, SQL only. **Run top to bottom, in order.**\n\n"
+       "Snowsight Notebook, SQL only, **Standard Edition**. **Run top to bottom, in order.**\n\n"
        "1. Environment Setup → 2. Schema Creation → 3. Data Loading → "
        "4. User Provisioning, Setup, Security\n\n"
+       "Secure views route: masking policies / row access policies / TAGs need Enterprise+, so masking is enforced in the governed secure view, and the masking-policy version is enumerated in -- comments in the same cell as that view. Full strategy: docs/ENTERPRISE_MASKING_STRATEGY.md\n\n"
        "Synthetic data only — no real PHI/PII. Run as ACCOUNTADMIN unless a cell says `USE ROLE`.\n\n"
        "Source: the 4 split files in `notebooks/01`–`04`, merged here in the same sequence. "
        "Terraform in `terraform/` is the appendix, not the demo path.")
@@ -151,8 +164,9 @@ for fname, title, desc in FILES:
             add_md(text)
         else:
             for stmt in split_statements(text):
-                # Skip empty / comment-only statements
-                if not re.search(r"[A-Za-z]", stmt):
+                # Skip empty / comment-only statements (no executable SQL)
+                code = re.sub(r"(?m)^--.*$", "", stmt).strip()
+                if not code or code == ";":
                     continue
                 add_sql(stmt)
 
@@ -160,9 +174,9 @@ add_md("## Live change — try this in the interview (12 min)\n\n"
        "1. **Add a county:** `INSERT INTO CURATED.ROLE_COUNTY_ENTITLEMENTS VALUES "
        "('DHCS_COUNTY_ANALYST_LA','Fresno','County behavioral health operations',TRUE);` "
        "Then re-run the Fresno request — now GRANTED, Fresno appears. No view rewrite.\n\n"
-       "2. **Tighten masking:** edit `GOVERNANCE.MASK_PHI_VARCHAR`, re-run the county view — "
-       "one policy, every tagged column follows.\n\n"
-       "If a new field is added, tag it (`ALTER TABLE … SET TAG …`). Untagged PHI is the failure mode — say so out loud.")
+       "2. **Tighten masking:** edit the CASE in `CONSUMER.VW_BH_ENCOUNTERS_GOVERNED`, re-run the county view — "
+       "one view, every consumer follows. Enterprise equivalent: edit one masking policy instead (see docs/ENTERPRISE_MASKING_STRATEGY.md).\n\n"
+       "If a new field is added, add a row to `GOVERNANCE.COLUMN_CLASSIFICATION` first, then edit the view. Unclassified PHI is the failure mode — say so out loud.")
 
 nb = {
     "metadata": {"kernelspec": {"display_name": "Streamlit Notebook", "name": "streamlit"}},

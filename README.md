@@ -3,15 +3,20 @@
 Snowflake + Terraform. Thin working slice of the consumer onboarding and
 access path for a PHI dataset. No human in the loop, no Python.
 
-**Simple route (primary): Snowsight Notebook — see `notebooks/README.md`.**
+**Simple route (primary): Snowsight Notebook — Standard Edition, secure views — see `notebooks/README.md`.**
 Single notebook to import into Snowsight: `notebooks/DHCS_Access_Slice.ipynb`
-(145 cells, 01→02→03→04 in order). Split sources are
-`notebooks/01_Environment_Setup.sql` → `02_Schema_Creation.sql` →
-`03_Data_Loading.sql` → `04_User_Provisioning_Security.sql`;
-re-run `build_notebook.py` after editing a split file to regenerate the `.ipynb`.
-Terraform in `terraform/` is kept as an appendix for the architecture
-conversation, not the demo path. Notebook is simpler: no install, no
-provider drift, live change is one SQL cell re-run.
+(127 cells: 18 Markdown + 109 SQL, 01→02→03→04 in order).
+Masking policies / row access policies / TAGs need Enterprise+, so masking is
+enforced in the governed secure view, with the masking-policy version
+enumerated in `--` comments in the SAME cell as that view
+(`sql_037`, `VW_BH_ENCOUNTERS_GOVERNED`). Full strategy:
+`docs/ENTERPRISE_MASKING_STRATEGY.md`.
+Split sources are `notebooks/01_Environment_Setup.sql` →
+`02_Schema_Creation.sql` → `03_Data_Loading.sql` →
+`04_User_Provisioning_Security.sql`; re-run `build_notebook.py` after
+editing a split file to regenerate the `.ipynb`.
+Terraform in `terraform/` is Enterprise-only — it will fail on Standard —
+kept as an appendix for the architecture conversation, not the demo path.
 
 GitHub: https://github.com/Abe-Ghub/CADHCS-Homework
 

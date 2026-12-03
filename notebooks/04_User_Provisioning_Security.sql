@@ -13,9 +13,13 @@ USE DATABASE "CADHCS-Homework";
 -- ----------------------------------------------------------------------------
 -- Grants — least privilege.
 -- KEY DENIAL: NO consumer role gets SELECT on CURATED.BH_ENCOUNTERS.
--- They get SELECT only on their secure view. If a role could read the base
--- table, masking + row policy could be bypassed — so that grant is absent.
+-- They get SELECT only on secure views. If a role could read the base
+-- table, the view CASE masking + WHERE scope could be bypassed — so that
+-- grant is absent. On Standard this grant absence IS the control; on
+-- Enterprise a masking/row policy would be a second control on the table.
 -- ----------------------------------------------------------------------------
+GRANT SELECT ON VIEW CONSUMER.VW_BH_ENCOUNTERS_GOVERNED TO ROLE DHCS_STATE_PROGRAM_ANALYST;
+GRANT SELECT ON VIEW CONSUMER.VW_BH_ENCOUNTERS_GOVERNED TO ROLE DHCS_COUNTY_ANALYST_LA;
 GRANT USAGE ON WAREHOUSE DHCS_HOMEWORK_WH TO ROLE DHCS_STATE_PROGRAM_ANALYST;
 GRANT USAGE ON WAREHOUSE DHCS_HOMEWORK_WH TO ROLE DHCS_COUNTY_ANALYST_LA;
 GRANT USAGE ON WAREHOUSE DHCS_HOMEWORK_WH TO ROLE DHCS_EXTERNAL_RESEARCHER;
@@ -101,7 +105,7 @@ BEGIN
   ELSEIF (CONSUMER_ROLE = 'DHCS_COUNTY_ANALYST_LA' AND REQUESTED_SCOPE = 'Los Angeles' AND PURPOSE = 'County behavioral health operations') THEN
     IF (EXISTS (SELECT 1 FROM CURATED.ROLE_COUNTY_ENTITLEMENTS e WHERE e.ROLE_NAME = CONSUMER_ROLE AND e.ALLOWED_COUNTY = 'Los Angeles' AND e.IS_ACTIVE = TRUE)) THEN
       decision := 'GRANTED';
-      reason := 'Entitlement found: LA County, operations purpose. Masked PHI, Part 2 suppressed, row policy enforces LA only.';
+      reason := 'Entitlement found: LA County, operations purpose. Masked PHI, Part 2 suppressed, secure view enforces LA only.';
       view_name := '"CADHCS-Homework"."CONSUMER"."VW_COUNTY_ANALYST_LA"';
     END IF;
   ELSEIF (CONSUMER_ROLE = 'DHCS_STATE_PROGRAM_ANALYST' AND PURPOSE = 'Program oversight') THEN
@@ -162,6 +166,9 @@ USE ROLE ACCOUNTADMIN;
 -- 1. Add a county: INSERT INTO CURATED.ROLE_COUNTY_ENTITLEMENTS VALUES
 --      ('DHCS_COUNTY_ANALYST_LA','Fresno','County behavioral health operations',TRUE);
 --    Re-run UC3 above — now GRANTED, Fresno appears. No view rewrite.
--- 2. Tighten masking: ALTER MASKING POLICY GOVERNANCE.MASK_PHI_VARCHAR ...
---    Re-run the county view — one policy, every tagged column follows.
+-- 2. Tighten masking: edit the CASE in CONSUMER.VW_BH_ENCOUNTERS_GOVERNED
+--    (one view, every consumer follows), re-run the county view.
+--    Enterprise equivalent, same change, one policy edit instead:
+--      ALTER MASKING POLICY GOVERNANCE.MASK_PHI_VARCHAR ... ;
+--    See docs/ENTERPRISE_MASKING_STRATEGY.md for the full policy version.
 -- ----------------------------------------------------------------------------

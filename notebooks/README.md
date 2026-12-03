@@ -6,16 +6,22 @@ GitHub: https://github.com/Abe-Ghub/CADHCS-Homework
 
 ## The single notebook — pull into Snowsight
 
-**`DHCS_Access_Slice.ipynb`** — one notebook, 145 cells, in the right sequence:
-19 Markdown + 126 SQL cells, one SQL statement per cell.
+**`DHCS_Access_Slice.ipynb`** — one notebook, 127 cells, in the right sequence:
+18 Markdown + 109 SQL cells, one SQL statement per cell.
 
 1. Environment Setup — warehouse, database, schemas, 5 persona roles
-2. Schema Creation — tables, tags, masking + row access policies, secure views
+2. Schema Creation — tables, classification table, governed secure view, per-persona views
 3. Data Loading — seed 12 rows + ICD-10 map, Synthea (optional), reporting views
 4. User Provisioning, Setup, Security — grants, SCIM, `REQUEST_ACCESS`,
    demo UC1 granted / UC2 denied / UC3 denied, audit tail, live change
 
-Built from the 4 split files (`01`–`04`) by `../build_notebook.py` — 
+**Standard Edition:** masking policies, row access policies, and TAGs need
+Enterprise+, so they are NOT executed here. Masking is enforced in the
+governed secure view `VW_BH_ENCOUNTERS_GOVERNED` (**sql_037**), and the
+masking-policy equivalent is enumerated in `--` comments in that SAME cell.
+Full strategy: `../docs/ENTERPRISE_MASKING_STRATEGY.md`.
+
+Built from the 4 split files (`01`–`04`) by `../build_notebook.py` —
 re-run that script after editing any split file to regenerate the `.ipynb`.
 
 ## Import into Snowsight

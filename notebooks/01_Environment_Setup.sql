@@ -20,7 +20,7 @@ CREATE DATABASE IF NOT EXISTS "CADHCS-Homework"
 USE WAREHOUSE DHCS_HOMEWORK_WH;
 USE DATABASE "CADHCS-Homework";
 
-CREATE SCHEMA IF NOT EXISTS GOVERNANCE COMMENT = 'Tags, masking + row access policies.';
+CREATE SCHEMA IF NOT EXISTS GOVERNANCE COMMENT = 'Classification table. Masking/row policies are Enterprise — see docs/ENTERPRISE_MASKING_STRATEGY.md.';
 CREATE SCHEMA IF NOT EXISTS CURATED   COMMENT = 'Governed tables only. No consumer SELECT here.';
 CREATE SCHEMA IF NOT EXISTS CONSUMER  COMMENT = 'Secure views only. This is what consumers query.';
 CREATE SCHEMA IF NOT EXISTS AUDIT     COMMENT = 'Append-only decisions. No PHI in audit rows.';
@@ -37,7 +37,7 @@ CREATE ROLE IF NOT EXISTS DHCS_COUNTY_ANALYST_LA
 CREATE ROLE IF NOT EXISTS DHCS_EXTERNAL_RESEARCHER
   COMMENT = 'External researcher. De-identified aggregates only. Raw PHI denied.';
 CREATE ROLE IF NOT EXISTS DHCS_PRIVACY_OFFICER
-  COMMENT = 'Privacy officer. Owns tags/policies. No SELECT on data.';
+  COMMENT = 'Privacy officer. Owns classification + secure views. No SELECT on data.';
 CREATE ROLE IF NOT EXISTS DHCS_AUDITOR
   COMMENT = 'Auditor. Audit log only. No data access.';
 

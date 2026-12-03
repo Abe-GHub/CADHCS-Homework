@@ -1,9 +1,13 @@
 -- ============================================================================
 -- CADHCS-Homework — Notebook 2 of 4: Schema Creation
--- Snowsight Notebook, SQL only. Run after 01_Environment_Setup.sql.
--- Creates: tables, tags, masking policies, row access policy, secure views.
--- No data yet (that is Notebook 03). No grants yet (that is Notebook 04).
--- Run as ACCOUNTADMIN.
+-- STANDARD EDITION — secure views route. No masking policies, no row access
+-- policies, no TAG objects: all three need Enterprise Edition or higher.
+-- Masking is enforced in the secure view (CASE + WHERE, CURRENT_ROLE()).
+-- How the same rule would be done with a masking policy is enumerated
+-- in -- comments, in the SAME cell as the secure view that implements it.
+-- Full strategy: docs/ENTERPRISE_MASKING_STRATEGY.md
+-- Run after 01_Environment_Setup.sql. No data yet (Notebook 03).
+-- No grants yet (Notebook 04). Run as ACCOUNTADMIN.
 -- ============================================================================
 
 USE ROLE ACCOUNTADMIN;
@@ -73,104 +77,116 @@ CREATE OR REPLACE TABLE RAW.SYNTHEA_ENCOUNTERS (
 );
 
 -- ----------------------------------------------------------------------------
--- Tags + Masking policies — Tag -> Policy -> Role
--- Anti-pattern rejected: hardcoded masking CASE in each view.
--- Pattern: ONE central policy per type, bound to a tag.
+-- Classification — Standard substitute for TAG objects
+-- TAG objects are Enterprise (tag-based masking definitely is). On Standard,
+-- classification lives in this table: one row per column, not in the engine.
+-- It is the source of truth the secure view below is hand-built from.
+-- A new column ships only after a row is added here — that gate is the
+-- Standard version of "no untagged column leaks".
 -- ----------------------------------------------------------------------------
-CREATE TAG IF NOT EXISTS GOVERNANCE.PHI COMMENT = 'Protected Health Information (HIPAA).';
-CREATE TAG IF NOT EXISTS GOVERNANCE.PII COMMENT = 'Personally Identifiable Information.';
-CREATE TAG IF NOT EXISTS GOVERNANCE.PART2 COMMENT = '42 CFR Part 2 — substance-use records. Stricter than HIPAA.';
-CREATE TAG IF NOT EXISTS GOVERNANCE.NON_SENSITIVE COMMENT = 'Non-PHI / non-PII. No masking — deliberately unmasked.';
+CREATE OR REPLACE TABLE GOVERNANCE.COLUMN_CLASSIFICATION (
+  TABLE_NAME VARCHAR, COLUMN_NAME VARCHAR, CLASSIFICATION VARCHAR,
+  MASKING_RULE VARCHAR
+) COMMENT = 'Standard substitute for Snowflake TAGs. PHI / PII / PART2 / NON_SENSITIVE per column.';
 
-CREATE OR REPLACE MASKING POLICY GOVERNANCE.MASK_PHI_VARCHAR (val VARCHAR)
-  RETURNS VARCHAR ->
-  CASE
-    WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST', 'ACCOUNTADMIN') THEN val
-    ELSE '***MASKED***'
-  END
-  COMMENT = 'PHI VARCHAR: state sees full, others masked. ACCOUNTADMIN exempt for homework setup only.';
-
-CREATE OR REPLACE MASKING POLICY GOVERNANCE.MASK_PHI_DATE (val DATE)
-  RETURNS DATE ->
-  CASE
-    WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST', 'ACCOUNTADMIN') THEN val
-    WHEN CURRENT_ROLE() = 'DHCS_COUNTY_ANALYST_LA' THEN DATE_TRUNC('YEAR', val)
-    ELSE NULL
-  END
-  COMMENT = 'PHI DATE (DOB): state full, county year-only, others NULL.';
-
-CREATE OR REPLACE MASKING POLICY GOVERNANCE.MASK_PII_VARCHAR (val VARCHAR)
-  RETURNS VARCHAR ->
-  CASE
-    WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST', 'ACCOUNTADMIN') THEN val
-    WHEN CURRENT_ROLE() = 'DHCS_COUNTY_ANALYST_LA' THEN LEFT(val, 1) || '***'
-    ELSE '***MASKED***'
-  END;
-
-CREATE OR REPLACE MASKING POLICY GOVERNANCE.MASK_PART2_VARCHAR (val VARCHAR)
-  RETURNS VARCHAR ->
-  CASE WHEN CURRENT_ROLE() = 'ACCOUNTADMIN' THEN val ELSE NULL END
-  COMMENT = 'Part 2: suppressed for ALL consumer roles in this slice. Real system checks consent, not role alone — cut, see README.';
-
-ALTER TAG GOVERNANCE.PHI SET MASKING POLICY GOVERNANCE.MASK_PHI_VARCHAR;
-ALTER TAG GOVERNANCE.PII SET MASKING POLICY GOVERNANCE.MASK_PII_VARCHAR;
-ALTER TAG GOVERNANCE.PART2 SET MASKING POLICY GOVERNANCE.MASK_PART2_VARCHAR;
+INSERT INTO GOVERNANCE.COLUMN_CLASSIFICATION VALUES
+  ('BH_ENCOUNTERS','MEMBER_ID','PHI+PII','MASK_PHI_VARCHAR'),
+  ('BH_ENCOUNTERS','MEMBER_NAME','PHI+PII','MASK_PHI_VARCHAR'),
+  ('BH_ENCOUNTERS','DATE_OF_BIRTH','PHI','MASK_PHI_DATE'),
+  ('BH_ENCOUNTERS','DIAGNOSIS_CODE','PHI','MASK_PHI_VARCHAR'),
+  ('BH_ENCOUNTERS','SUD_FLAG','PART2+PHI','MASK_PART2_VARCHAR'),
+  ('BH_ENCOUNTERS','PROVIDER_NAME','PII','MASK_PII_VARCHAR'),
+  ('BH_ENCOUNTERS','COUNTY','NON_SENSITIVE','NONE'),
+  ('BH_ENCOUNTERS','PROGRAM','NON_SENSITIVE','NONE');
 
 -- ----------------------------------------------------------------------------
--- Row access policy — dynamic, not hardcoded
--- Anti-pattern rejected: WHERE county = 'Los Angeles' in each view.
--- Pattern: ONE policy reading ROLE_COUNTY_ENTITLEMENTS by CURRENT_ROLE().
+-- Governed secure view — masking + row scope, Standard Edition
+-- This ONE view is the enforcement point. No consumer gets SELECT on the
+-- base table, so this view is the only way to the data.
+-- Masking policy equivalent, enumerated here in the SAME cell:
+--  1. MASK_PHI_VARCHAR (Enterprise): state full, else '***MASKED***'
+--     CREATE MASKING POLICY GOVERNANCE.MASK_PHI_VARCHAR (val VARCHAR)
+--       RETURNS VARCHAR -> CASE WHEN CURRENT_ROLE() IN
+--       ('DHCS_STATE_PROGRAM_ANALYST','ACCOUNTADMIN') THEN val ELSE '***MASKED***' END;
+--     ALTER TAG GOVERNANCE.PHI SET MASKING POLICY GOVERNANCE.MASK_PHI_VARCHAR;
+--     ALTER TABLE CURATED.BH_ENCOUNTERS ALTER COLUMN MEMBER_ID SET TAG GOVERNANCE.PHI='YES';
+--     -> In this view: CASE WHEN CURRENT_ROLE() IN (...) THEN MEMBER_ID ELSE '***MASKED***' END
+--  2. MASK_PHI_DATE (Enterprise): state full, county year-only, else NULL
+--     CREATE MASKING POLICY GOVERNANCE.MASK_PHI_DATE (val DATE) RETURNS DATE ->
+--       CASE WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST','ACCOUNTADMIN') THEN val
+--       WHEN CURRENT_ROLE()='DHCS_COUNTY_ANALYST_LA' THEN DATE_TRUNC('YEAR', val) ELSE NULL END;
+--     -> In this view: same CASE on DATE_OF_BIRTH.
+--  3. MASK_PII_VARCHAR (Enterprise): state full, county LEFT(val,1)||'***', else masked
+--     CREATE MASKING POLICY GOVERNANCE.MASK_PII_VARCHAR (val VARCHAR) RETURNS VARCHAR ->
+--       CASE WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST','ACCOUNTADMIN') THEN val
+--       WHEN CURRENT_ROLE()='DHCS_COUNTY_ANALYST_LA' THEN LEFT(val,1)||'***' ELSE '***MASKED***' END;
+--     -> In this view: same CASE on PROVIDER_NAME.
+--  4. MASK_PART2_VARCHAR (Enterprise): NULL for all consumer roles
+--     CREATE MASKING POLICY GOVERNANCE.MASK_PART2_VARCHAR (val VARCHAR) RETURNS VARCHAR ->
+--       CASE WHEN CURRENT_ROLE()='ACCOUNTADMIN' THEN val ELSE NULL END;
+--     ALTER TAG GOVERNANCE.PART2 SET MASKING POLICY GOVERNANCE.MASK_PART2_VARCHAR;
+--     -> In this view: CASE WHEN CURRENT_ROLE()='ACCOUNTADMIN' THEN SUD_FLAG ELSE NULL END.
+--  5. ROW ACCESS POLICY (Enterprise): RAP_COUNTY_SCOPE
+--     CREATE ROW ACCESS POLICY GOVERNANCE.RAP_COUNTY_SCOPE (county_arg VARCHAR) RETURNS BOOLEAN ->
+--       CASE WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST','ACCOUNTADMIN') THEN TRUE
+--       WHEN EXISTS (SELECT 1 FROM CURATED.ROLE_COUNTY_ENTITLEMENTS e
+--         WHERE e.ROLE_NAME=CURRENT_ROLE() AND e.ALLOWED_COUNTY=county_arg AND e.IS_ACTIVE=TRUE)
+--       THEN TRUE ELSE FALSE END;
+--     ALTER TABLE CURATED.BH_ENCOUNTERS ADD ROW ACCESS POLICY GOVERNANCE.RAP_COUNTY_SCOPE ON (COUNTY);
+--     -> In this view: same logic in the WHERE clause below.
+--  Trade-off, stated plainly: on Enterprise the policy follows the TAG, so a
+--  new column is protected by tagging it once. On Standard the CASE lives in
+--  this view, so a new column is protected only if this view is edited.
+--  That is why the classification table above is the gate.
+--  (Comments above stay in the SAME cell as the view below — do not split them.)
+CREATE OR REPLACE SECURE VIEW CONSUMER.VW_BH_ENCOUNTERS_GOVERNED AS
+SELECT
+  ENCOUNTER_ID,
+  CASE WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST', 'ACCOUNTADMIN') THEN MEMBER_ID ELSE '***MASKED***' END AS MEMBER_ID,
+  CASE WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST', 'ACCOUNTADMIN') THEN MEMBER_NAME ELSE '***MASKED***' END AS MEMBER_NAME,
+  CASE WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST', 'ACCOUNTADMIN') THEN DATE_OF_BIRTH
+       WHEN CURRENT_ROLE() = 'DHCS_COUNTY_ANALYST_LA' THEN DATE_TRUNC('YEAR', DATE_OF_BIRTH)
+       ELSE NULL END AS DATE_OF_BIRTH,
+  COUNTY,
+  PROGRAM,
+  CASE WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST', 'ACCOUNTADMIN') THEN DIAGNOSIS_CODE ELSE '***MASKED***' END AS DIAGNOSIS_CODE,
+  CASE WHEN CURRENT_ROLE() = 'ACCOUNTADMIN' THEN SUD_FLAG ELSE NULL END AS SUD_FLAG,
+  SERVICE_DATE,
+  CASE WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST', 'ACCOUNTADMIN') THEN PROVIDER_NAME
+       WHEN CURRENT_ROLE() = 'DHCS_COUNTY_ANALYST_LA' THEN LEFT(PROVIDER_NAME, 1) || '***'
+       ELSE '***MASKED***' END AS PROVIDER_NAME,
+  COST_USD
+FROM "CADHCS-Homework".CURATED.BH_ENCOUNTERS
+WHERE CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST', 'ACCOUNTADMIN')
+   OR EXISTS (
+     SELECT 1 FROM "CADHCS-Homework".CURATED.ROLE_COUNTY_ENTITLEMENTS e
+     WHERE e.ROLE_NAME = CURRENT_ROLE()
+       AND e.ALLOWED_COUNTY = "CADHCS-Homework".CURATED.BH_ENCOUNTERS.COUNTY
+       AND e.IS_ACTIVE = TRUE
+   );
+
 -- ----------------------------------------------------------------------------
-CREATE OR REPLACE ROW ACCESS POLICY GOVERNANCE.RAP_COUNTY_SCOPE (county_arg VARCHAR)
-  RETURNS BOOLEAN ->
-  CASE
-    WHEN CURRENT_ROLE() IN ('DHCS_STATE_PROGRAM_ANALYST', 'ACCOUNTADMIN') THEN TRUE
-    WHEN EXISTS (
-      SELECT 1 FROM "CADHCS-Homework".CURATED.ROLE_COUNTY_ENTITLEMENTS e
-      WHERE e.ROLE_NAME = CURRENT_ROLE()
-        AND e.ALLOWED_COUNTY = county_arg
-        AND e.IS_ACTIVE = TRUE
-    ) THEN TRUE
-    ELSE FALSE
-  END
-  COMMENT = 'Dynamic row access. Add a county = INSERT into entitlements.';
-
--- Tag columns + attach row policy
-ALTER TABLE CURATED.BH_ENCOUNTERS ALTER COLUMN MEMBER_ID SET TAG GOVERNANCE.PHI = 'YES', GOVERNANCE.PII = 'YES';
-ALTER TABLE CURATED.BH_ENCOUNTERS ALTER COLUMN MEMBER_NAME SET TAG GOVERNANCE.PHI = 'YES', GOVERNANCE.PII = 'YES';
-ALTER TABLE CURATED.BH_ENCOUNTERS ALTER COLUMN DATE_OF_BIRTH SET TAG GOVERNANCE.PHI = 'YES';
-ALTER TABLE CURATED.BH_ENCOUNTERS ALTER COLUMN DIAGNOSIS_CODE SET TAG GOVERNANCE.PHI = 'YES';
-ALTER TABLE CURATED.BH_ENCOUNTERS ALTER COLUMN SUD_FLAG SET TAG GOVERNANCE.PART2 = 'YES', GOVERNANCE.PHI = 'YES';
-ALTER TABLE CURATED.BH_ENCOUNTERS ALTER COLUMN PROVIDER_NAME SET TAG GOVERNANCE.PII = 'YES';
-ALTER TABLE CURATED.BH_ENCOUNTERS ALTER COLUMN COUNTY SET TAG GOVERNANCE.NON_SENSITIVE = 'YES';
-ALTER TABLE CURATED.BH_ENCOUNTERS ALTER COLUMN PROGRAM SET TAG GOVERNANCE.NON_SENSITIVE = 'YES';
-
-ALTER TABLE CURATED.BH_ENCOUNTERS ADD ROW ACCESS POLICY GOVERNANCE.RAP_COUNTY_SCOPE ON (COUNTY);
-
--- ----------------------------------------------------------------------------
--- Secure views — no county filter in the view, policy does it.
--- Grants on these views are in Notebook 04.
+-- Per-persona secure views — thin wrappers over the governed view.
+-- Masking + scope already happened in VW_BH_ENCOUNTERS_GOVERNED, so these
+-- add no new logic. They exist so grants, the procedure, and the demo can
+-- name one view per persona, and so a persona can be revoked by revoking
+-- its view grant alone. Grants are in Notebook 04.
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE SECURE VIEW CONSUMER.VW_COUNTY_ANALYST_LA AS
-SELECT ENCOUNTER_ID, MEMBER_ID, MEMBER_NAME, DATE_OF_BIRTH, COUNTY, PROGRAM,
-       DIAGNOSIS_CODE, SUD_FLAG, SERVICE_DATE, PROVIDER_NAME, COST_USD
-FROM "CADHCS-Homework".CURATED.BH_ENCOUNTERS;
+SELECT * FROM CONSUMER.VW_BH_ENCOUNTERS_GOVERNED;
 
 CREATE OR REPLACE SECURE VIEW CONSUMER.VW_STATE_PROGRAM_ANALYST AS
-SELECT ENCOUNTER_ID, MEMBER_ID, MEMBER_NAME, DATE_OF_BIRTH, COUNTY, PROGRAM,
-       DIAGNOSIS_CODE, SUD_FLAG, SERVICE_DATE, PROVIDER_NAME, COST_USD
-FROM "CADHCS-Homework".CURATED.BH_ENCOUNTERS;
+SELECT * FROM CONSUMER.VW_BH_ENCOUNTERS_GOVERNED;
 
 CREATE OR REPLACE SECURE VIEW CONSUMER.VW_EXTERNAL_RESEARCHER_DEIDENTIFIED AS
 SELECT COUNTY, PROGRAM, DIAGNOSIS_CODE, COUNT(*) AS ENCOUNTER_COUNT, SUM(COST_USD) AS TOTAL_COST_USD
 FROM "CADHCS-Homework".CURATED.BH_ENCOUNTERS
 GROUP BY COUNTY, PROGRAM, DIAGNOSIS_CODE;
 
--- Verify
+-- Verify (Standard — no SHOW MASKING POLICIES / SHOW ROW ACCESS POLICIES / SHOW TAGS here)
 SHOW TABLES IN SCHEMA CURATED;
-SHOW TAGS IN SCHEMA GOVERNANCE;
-SHOW MASKING POLICIES IN SCHEMA GOVERNANCE;
-SHOW ROW ACCESS POLICIES IN SCHEMA GOVERNANCE;
+SHOW TABLES IN SCHEMA GOVERNANCE;
 SHOW VIEWS IN SCHEMA CONSUMER;
+SELECT * FROM GOVERNANCE.COLUMN_CLASSIFICATION ORDER BY COLUMN_NAME;
 
 -- Next: Notebook 03_Data_Loading.sql
