@@ -464,7 +464,17 @@ GRANT SELECT ON VIEW CONSUMER.VW_ICD_COUNTS TO ROLE DHCS_EXTERNAL_RESEARCHER;
 -- SCIM — Role to IAM for user provisioning
 -- Snowflake side only. IdP side (Entra ID / Okta app + token) is manual.
 -- See docs/SCIM_MAPPING.md for the full steps + group -> role mapping.
+-- CORRECTION (sql_096 failed, fixed Dec 3 with Snowflake Cortex): the
+-- RUN_AS_ROLE must exist BEFORE the integration is created — the integration
+-- references the role by name. Create AAD_PROVISIONER first, grant it
+-- CREATE USER / CREATE ROLE on the account (so SCIM can provision users and
+-- grant roles), grant it to ACCOUNTADMIN, then create the integration.
 -- ----------------------------------------------------------------------------
+CREATE ROLE IF NOT EXISTS AAD_PROVISIONER;
+GRANT CREATE USER ON ACCOUNT TO ROLE AAD_PROVISIONER;
+GRANT CREATE ROLE ON ACCOUNT TO ROLE AAD_PROVISIONER;
+GRANT ROLE AAD_PROVISIONER TO ROLE ACCOUNTADMIN;
+
 CREATE SECURITY INTEGRATION IF NOT EXISTS DHCS_SCIM_AZURE
   TYPE = SCIM
   SCIM_CLIENT = 'AZURE'

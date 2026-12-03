@@ -1,5 +1,9 @@
-# SCIM run_as_role must match the client. These are Snowflake system roles.
-# Do not create them — Snowflake provides them.
+# SCIM run_as_role must match the client.
+# CORRECTION (Dec 3, live error on sql_096, fixed with Snowflake Cortex):
+# these are NOT system-provided roles — the provisioner role must be
+# created FIRST, with CREATE USER / CREATE ROLE on the account, and granted
+# to ACCOUNTADMIN, before the SCIM integration references it in run_as_role.
+# See terraform/scim.tf and notebooks/04 (SCIM section).
 locals {
   scim_run_as_role = {
     AZURE   = "AAD_PROVISIONER"

@@ -6,8 +6,8 @@ GitHub: https://github.com/Abe-Ghub/CADHCS-Homework
 
 ## The single notebook — pull into Snowsight
 
-**`DHCS_Access_Slice.ipynb`** — one notebook, 146 cells, in the right sequence:
-20 Markdown + 126 SQL cells, one SQL statement per cell.
+**`DHCS_Access_Slice.ipynb`** — one notebook, 150 cells, in the right sequence:
+20 Markdown + 130 SQL cells, one SQL statement per cell.
 
 1. Environment Setup — warehouse, database, schemas, 5 persona roles
 2. Schema Creation — tables, classification table, governed secure view, per-persona views

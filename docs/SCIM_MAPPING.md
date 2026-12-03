@@ -4,6 +4,31 @@ Terraform creates the Snowflake side only (`terraform/scim.tf`):
 `DHCS_SCIM_AZURE` (or OKTA / GENERIC), `run_as_role = AAD_PROVISIONER`
 (or `OKTA_PROVISIONER` / `GENERIC_SCIM_PROVISIONER`).
 
+**Step 0 — the provisioner role must exist first (correction, Dec 3).**
+Notebook sql_096 failed because the SCIM integration references
+`RUN_AS_ROLE = 'AAD_PROVISIONER'` and that role did not exist yet.
+Snowflake Cortex's fix, now in the notebook and in Terraform:
+
+```sql
+CREATE ROLE IF NOT EXISTS AAD_PROVISIONER;
+GRANT CREATE USER ON ACCOUNT TO ROLE AAD_PROVISIONER;
+GRANT CREATE ROLE ON ACCOUNT TO ROLE AAD_PROVISIONER;
+GRANT ROLE AAD_PROVISIONER TO ROLE ACCOUNTADMIN;
+
+CREATE SECURITY INTEGRATION IF NOT EXISTS DHCS_SCIM_AZURE
+  TYPE = SCIM
+  SCIM_CLIENT = 'AZURE'
+  RUN_AS_ROLE = 'AAD_PROVISIONER'
+  ENABLED = TRUE
+  COMMENT = 'CA-DHCS Homework SCIM. IdP groups -> Snowflake persona roles.';
+```
+
+Rule: any role named in `RUN_AS_ROLE` (or any role a resource references)
+must be created before the resource that references it. In Terraform the
+integration has an explicit `depends_on` on the provisioner role and its
+grants. The earlier note that these were Snowflake system roles was wrong
+— they are roles you create.
+
 The IdP side is manual. There is no Terraform resource that can create
 an Entra ID enterprise app or generate the SCIM bearer token for you.
 

@@ -5,7 +5,7 @@ access path for a PHI dataset. No human in the loop, no Python.
 
 **Simple route (primary): Snowsight Notebook — Standard Edition, secure views — see `notebooks/README.md`.**
 Single notebook to import into Snowsight: `notebooks/DHCS_Access_Slice.ipynb`
-(146 cells: 20 Markdown + 126 SQL, 01→02→03→04 in order).
+(150 cells: 20 Markdown + 130 SQL, 01→02→03→04 in order).
 Test identities in Notebook 04: `DHCS_TEST_USER` (PERSON, interactive) and
 `DHCS_DEMO_SVC` (SERVICE service principal, key pair / Entra OAuth) — see
 `docs/TEST_USER_AND_SERVICE_PRINCIPAL.md`. No password, key, secret, or
